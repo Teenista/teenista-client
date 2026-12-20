@@ -1,5 +1,5 @@
 import { t,lang,errorText } from './i18n.js?v=33';
-import { button,el,icon,searchInput } from './ui.js?v=33';
+import { optionRow,optionGroup,button,el,icon,searchInput } from './ui.js?v=33';
 import { isTrackSaved,removeTrack,saveTrack,savedTracks } from './music-storage.js?v=33';
 
 const cover = 'neon-coast-cover.webp';
@@ -228,18 +228,18 @@ export function createMusic({ dialog,present,account,notify,forward }) {
 
     function openActions(track) {
         if (!track) return;
-        const save = button(t('musicFavorite'),() => favorite(track,save),{ icon:'heart' });
+        const save = optionRow('musicFavorite','heart',() => favorite(track,save));
         isTrackSaved(account(),track.id).then(value => save.setAttribute('aria-pressed',String(value))).catch(() => {});
-        const action = (label,symbol,run) => button(t(label),async event => {
+        const action = (label,symbol,run) => optionRow(label,symbol,async event => {
             const control = event.currentTarget;
             control.disabled = true;
             try { await run(); }
             catch (error) { notify(errorText(error)); }
             finally { control.disabled = false; }
-        },{ icon:symbol });
-        present(track.title,el('div',{ class:'stack music-actions' },save,
-            action('forward','replyArrow',() => forward(track)),action('download','download',() => download(track)),
-            button(t('musicPlayer'),() => showPlayer(track,source,false),{ icon:'music' })),'sheet music-sheet');
+        });
+        present(track.title,optionGroup(save,
+            action('forward','forward',() => forward(track)),action('download','download',() => download(track)),
+            optionRow('musicPlayer','music',() => showPlayer(track,source,false),{next:true})),'sheet option-sheet');
     }
 
     function showPlayer(track = active,context = source,autoplay = true) {

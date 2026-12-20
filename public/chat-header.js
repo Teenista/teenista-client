@@ -9,13 +9,14 @@ export function bindChatHeader(pane,heading,list,search,searchToggle) {
 
     function show(next) {
         level = Math.max(searchActive() ? 1 : 0,next);
+        if (heading.dataset.reveal===String(level) && searchToggle.hasAttribute('aria-expanded')) return;
         heading.dataset.reveal = String(level);
         searchToggle.setAttribute('aria-expanded',String(level >= 1));
     }
 
     function preview(value) {
         const progress = Math.max(searchActive() ? 1 : 0,Math.min(2,value));
-        heading.dataset.dragging = '';
+        if (!heading.hasAttribute('data-dragging')) heading.dataset.dragging = '';
         const searchProgress = Math.min(1,progress), storyProgress = Math.max(0,progress-1);
         heading.style.setProperty('--reveal-search',searchProgress+'fr');
         heading.style.setProperty('--reveal-stories',storyProgress+'fr');

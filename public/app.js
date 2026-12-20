@@ -1,5 +1,5 @@
 import { t, lang, setLanguage, errorText } from './i18n.js?v=59';
-import { channelTitle, messageText, el, icon, avatar, button, field, filePicker, searchInput, svg, buildMap, paintResidents, cityMapAsset } from './ui.js?v=59';
+import { optionRow,optionGroup,channelTitle, messageText, el, icon, avatar, button, field, filePicker, searchInput, svg, buildMap, paintResidents, cityMapAsset } from './ui.js?v=59';
 import { identity, fingerprint, verifyDevices, uniqueId, encrypt, decrypt, localRead, localWrite, resetIdentity, base64, bytes } from './crypto.js?v=58';
 import { makeGif } from './gif.js';
 import { makeAvatarEditor } from './avatar-editor.js?v=33';
@@ -21,7 +21,7 @@ import { createPrimaryNav } from './primary-nav.js?v=59';
 import { createMusic,musicAccept,musicFile,musicType,readDuration,trackTitle } from './music.js?v=59';
 import { createRoomPanels } from './room-panels.js?v=50';
 import { bindChatHeader } from './chat-header.js?v=37';
-import { messageMenuIcon,wireContextSurface } from './message-menu.js?v=43';
+import { wireContextSurface } from './message-menu.js?v=43';
 import { createStickerPanel,stickerVisual } from './sticker-packs.js?v=55';
 import { mountEmojiPicker } from './emoji-picker.js?v=55';
 import { initializeEmojiAppearance } from './emoji-appearance.js?v=55';
@@ -71,7 +71,7 @@ let handledRoomLink = false;
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const time = () => Math.floor(Date.now() / 1000);
-const appVersion = 62;
+const appVersion = 63;
 let sessionEpoch = 0, sessionCheck, identityRetryAt = 0;
 let offlineMode = false, offlineRun = 0, offlineRoomList, offlineChannelList, offlineSnapshot, channelSurface;
 const offlineSync = createOfflineSync(api,(owner,device) =>
@@ -363,6 +363,23 @@ function clearSession() {
 function closeDialog(value = '') {
     if (dialog.open) dialog.close(value);
 }
+
+// Dismiss action-only sheets from the backdrop. Never discard an editor or form this way.
+dialog.addEventListener('click',event => {
+    if (event.target!==dialog || !dialog.classList.contains('option-sheet')) return;
+    const rect = dialog.getBoundingClientRect();
+    if (event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom) closeDialog();
+});
+dialog.addEventListener('keydown',event => {
+    if (!dialog.classList.contains('option-sheet') || !['ArrowUp','ArrowDown','Home','End'].includes(event.key)) return;
+    const items = [...dialog.querySelectorAll('button:not(:disabled)')].filter(item=>item.getClientRects().length);
+    if (!items.length) return;
+    event.preventDefault();
+    const step = event.key==='ArrowDown' ? 1 : -1;
+    const index = event.key==='Home' ? 0 : event.key==='End' ? items.length-1 :
+        (items.indexOf(document.activeElement)+step+items.length)%items.length;
+    items[index].focus();
+});
 
 function showDialog(title, content, layout = '') {
     closeDialog();
@@ -1207,7 +1224,7 @@ function renderOfflineTab(main) {
     const label = { profile:'settings',tweets:'twitter',map:'map',market:'market' }[status.tab] ?? 'chats';
     main.append(el('div',{ class:'section-lead' },el('h1',{},t(label)),el('p',{ class:'muted' },t('offlineMode'))),
         status.tab==='profile' && offlineSnapshot?.session
-            ? el('div',{ class:'setting-group' },settingRow('dataStorage','download',()=>openDataStorage().catch(handle)))
+            ? optionGroup(settingRow('dataStorage','storage',()=>openDataStorage().catch(handle)))
             : el('p',{ class:'muted' },t('offlineReadOnly')),retry);
 }
 
@@ -1548,7 +1565,7 @@ async function openProfile(id, plot = null, expanded = false, resolved = null) {
     if (profile.id !== user.id) {
         if (profile.relation === 'accepted') {
             actions.push(actionButton('profileMessage',() => openDirectChat(profile.id),'button primary'));
-            actions.push(actionButton('unfriend',() => changeRelationship(profile,'unfriend')));
+            actions.push(menuAction('unfriend','userMinus',() => changeRelationship(profile,'unfriend'),{ danger:true }));
         } else if (profile.relation === 'pending') {
             if (profile.incoming) {
                 actions.push(actionButton('accept', async () => {
@@ -1557,24 +1574,25 @@ async function openProfile(id, plot = null, expanded = false, resolved = null) {
                     status.rooms = (await api('rooms')).rooms;
                     openRoom(answer.room);
                 }, 'button primary'));
-                actions.push(actionButton('decline', async () => {
+                const decline = actionButton('decline', async () => {
                     await api('friend',{ user:id,action:'decline' });
                     closeDialog();
                     if (status.tab === 'contacts') render();
-                }));
+                });
+                actions.push(decline);
             } else actions.push(el('span', { class: 'muted' }, t('pending')));
         } else if ((plot || profile.home) && profile.acceptRequests) {
             actions.push(actionButton('profileAddFriend',() => openFriendRequest(profile,plot || profile.home),'button primary'));
         }
-        actions.push(button(t(profile.saved ? 'renameContact' : 'saveContact'),
+        actions.unshift(menuAction(profile.saved ? 'renameContact' : 'saveContact',profile.saved ? 'edit' : 'userPlus',
             () => contactEditor(profile,() => openProfile(id,plot).catch(handle))));
-        actions.push(actionButton('blockUser',() => changeRelationship(profile,'block'),'button danger'));
-        if (profile.saved) actions.push(actionButton('removeContact',async () => {
+        actions.push(menuAction('blockUser','block',() => changeRelationship(profile,'block'),{ danger:true }));
+        if (profile.saved) actions.push(menuAction('removeContact','trash',async () => {
             await api('contact',{ username:profile.username,remove:true });
             await openProfile(id,plot);
             if (status.tab === 'contacts') render();
-        }));
-        actions.push(button(t('reportProfile'),() => showDialog(t('reportProfile'),form([
+        },{ danger:true }));
+        actions.push(menuAction('reportProfile','report',() => showDialog(t('reportProfile'),form([
             el('label',{ class:'field' },el('span',{},t('reportReason')),
                 el('textarea',{ name:'reason',maxlength:1000,minlength:3,rows:4,required:true })),
         ],t('report'),async input => {
@@ -1587,11 +1605,10 @@ async function openProfile(id, plot = null, expanded = false, resolved = null) {
     if (!direct && profile.relation==='accepted') {
         direct = (await api('rooms')).rooms.find(room=>room.peer===profile.id);
     }
-    const featured = actions.filter(action => action.classList.contains('primary') || action.tagName==='SPAN');
+    const featured = actions.filter(action => !action.classList.contains('option-row'));
     for (const action of featured) {
-        if (action.tagName==='BUTTON') action.prepend(icon(profile.relation==='accepted' ? 'chats' : 'userPlus'));
+        if (action.classList.contains('primary')) action.prepend(icon(profile.relation==='accepted' ? 'chats' : 'userPlus'));
     }
-    if (profile.relation==='pending' && profile.incoming) featured.push(actions[1]);
     const other = actions.filter(action => !featured.includes(action));
     const panel = el('div',{ class:'profile-panel' });
     const musicContext = direct ? profileMusicContext(direct.id) : null;
@@ -1652,8 +1669,8 @@ async function openProfile(id, plot = null, expanded = false, resolved = null) {
         },'icon-button');
         share.replaceChildren(icon('share',21));
         share.setAttribute('aria-label',t('share'));
-        const options = other.length ? button(t('more'),() => showDialog(t('more'),el('div',{ class:'stack' },
-            ...other,button(t('back'),() => draw(full,activeTab))),'sheet'),{ icon:'more',iconOnly:true,class:'icon-button' }) : null;
+        const options = other.length ? button(t('more'),() => showDialog(titleOf(profile),el('div',{ class:'option-stack' },
+            optionGroup(other),optionGroup(optionRow('back','chevronBack',()=>draw(full,activeTab)))),'sheet option-sheet'),{ icon:'more',iconOnly:true,class:'icon-button' }) : null;
         const cover = profile.cover ? 'api.php?'+new URLSearchParams({ r:'profileCover',id:profile.id,rev:profile.cover }) : 'neon-coast-cover.webp';
         const coverBar = el('div',{ class:'profile-cover-tools' },
             full ? button(t('back'),() => draw(false),{ icon:'chevronBack',iconOnly:true,class:'icon-button' }) : el('span',{}),
@@ -1998,10 +2015,11 @@ function renderTweets(main,sharedSeq = null) {
         const locationButton = place ? button(t(place.name),() => { closeDialog();status.mapFocus={ x:place.x,y:place.y };go('map'); },{ class:'button tweet-place',icon:'map' }) : null;
         const photo = !isReply && Number(post.hasPhoto) ? 'api.php?'+new URLSearchParams({ r:'tweetPhoto',seq:post.seq }) : '';
         const media = photo ? el('div',{ class:'tweet-media-wrap' },el('button',{ class:'tweet-photo-button',type:'button','aria-label':t('photoPreview'),onclick:() => showDialog(t('photoPreview'),el('img',{ class:'tweet-photo-expanded',src:photo,alt:t('photoPreview') }),'sheet') },el('img',{ class:'tweet-media',src:photo,alt:t('photoPreview'),loading:'lazy' })),locationButton) : locationButton;
-        const menu = !isReply && !remove ? button(t('more'),() => showDialog(t('more'),el('div',{ class:'stack' },
-            button(t('profile'),() => openProfile(post.owner).catch(handle),{ icon:'user' }),
-            button(t('tweetThread'),() => openThread(post.seq).catch(handle),{ icon:'chats' }),
-            button(t('shareTweet'),() => sharePost(post.seq).catch(handle),{ icon:'shareTweet' })),'sheet'),{ class:'icon-button tweet-delete',icon:'more',iconOnly:true }) : null;
+        const menu = !isReply && !remove ? button(t('more'),() => showDialog(t('more'),optionGroup(
+            menuAction('profile','user',() => openProfile(post.owner),{ next:true }),
+            menuAction('tweetThread','chats',() => openThread(post.seq),{ next:true }),
+            menuAction('shareTweet','shareTweet',() => sharePost(post.seq))),'sheet option-sheet'),
+            { class:'icon-button tweet-delete',icon:'more',iconOnly:true }) : null;
         return el('article',{ class:'tweet-card','data-tweet':isReply ? null : post.seq },
             reposter ? el('button',{ type:'button',class:'tweet-repost-note',dir:'auto',
                 onclick:() => openProfile(post.repostOwner).catch(handle) },icon('repost',15),
@@ -2111,8 +2129,9 @@ async function renderContacts(main) {
     accepted = new Set(friends.map(profile => profile.id));
     saved = new Set(data.contacts.map(profile => profile.id));
     entries = [...new Map([...friends,...data.contacts].map(profile => [profile.id,profile])).values()];
-    if (status.boot.settings.groups) main.append(el('div',{ class:'setting-group directory-links' },
-        settingRow('newGroup','people',() => openGroup().catch(handle))));
+    main.append(el('div',{ class:'setting-group option-group directory-links' },
+        status.boot.settings.groups ? settingRow('newGroup','people',() => openGroup().catch(handle)) : null,
+        settingRow('channelDirectory','broadcast',() => roomPanels.channels().catch(handle))));
     main.append(list);
     find(setSearch.value);
 }
@@ -2218,12 +2237,20 @@ function seenLabel(value,online = false) {
         .format(-Math.floor(elapsed/unit[1]),unit[0]);
 }
 
-function settingRow(label, symbol, action, summary = '', tone = '') {
-    return el('button',{ type:'button',class:'setting-row ' + tone,'data-setting-key':label,onclick:action },
-        el('span',{ class:'setting-symbol' },icon(symbol,19)),
-        el('span',{ class:'setting-label' },t(label)),
-        summary ? el('span',{ class:'setting-value',dir:'auto' },summary) : null,
-        el('span',{ class:'setting-chevron','aria-hidden':'true' },'›'));
+function settingRow(label,symbol,action,summary='',tone='') {
+    return optionRow(label,symbol,action,{value:summary,danger:tone==='danger',next:tone!=='danger'});
+}
+
+function menuAction(label,symbol,work,options) {
+    return optionRow(label,symbol,async event => {
+        const control = event.currentTarget;
+        if (control.disabled) return;
+        control.disabled = true;
+        control.setAttribute('aria-busy','true');
+        try { await work(); }
+        catch (error) { handle(error); }
+        finally { control.disabled = false;control.removeAttribute('aria-busy'); }
+    },options);
 }
 
 function openLanguage() {
@@ -2237,6 +2264,10 @@ function openLanguage() {
         closeDialog();
         render();
     }), 'sheet');
+}
+
+function normalizeSearch(value) {
+    return value.normalize('NFKC').toLowerCase().replaceAll('ي','ی').replaceAll('ك','ک').replace(/[\s\u200c]+/gu,'');
 }
 
 function renderProfile(main) {
@@ -2258,18 +2289,18 @@ function renderProfile(main) {
         closeDialog();
         showToast(t('saved'));
         render();
-    }),button(t('username'),editUsername,{ icon:'user' }),button(t('profileBackground'),openCover,{ icon:'photo' })),'sheet');
+    }),optionGroup(settingRow('username','at',editUsername),settingRow('profileBackground','photo',openCover))),'sheet');
     const group = (title,rows,searchToggle = null) => el('section',{ class:'settings-section' },
         el('div',{ class:'settings-caption-row' },el('h2',{ class:'section-caption' },t(title)),searchToggle),
-        el('div',{ class:'setting-group' },rows));
+        optionGroup(rows));
     const searchPanel = el('div',{ class:'search-box settings-search',hidden:true },icon('search',19));
     const search = searchInput(t('searchSettings'),{ oninput:event => {
-        const phrase = event.target.value.trim().toLocaleLowerCase(lang());
+        const phrase = normalizeSearch(event.target.value);
         let count = 0;
         for (const section of main.querySelectorAll('.settings-section')) {
             let visible = 0;
             for (const row of section.querySelectorAll('.setting-row')) {
-                row.hidden = !row.textContent.toLocaleLowerCase(lang()).includes(phrase);
+                row.hidden = !normalizeSearch(row.textContent).includes(phrase);
                 if (!row.hidden) visible++;
             }
             section.hidden = !visible && !section.contains(searchToggle);count += visible;
@@ -2301,8 +2332,9 @@ function renderProfile(main) {
         ],searchToggle),
         group('preferencesHeading',[
             settingRow('contacts','people',() => go('contacts')),
+            settingRow('channelDirectory','broadcast',()=>roomPanels.channels().catch(handle)),
             settingRow('notifications','bell',() => openNotifications().catch(handle)),
-            settingRow('dataStorage','download',() => openDataStorage().catch(handle)),
+            settingRow('dataStorage','storage',() => openDataStorage().catch(handle)),
             settingRow('savedMusic','music',() => music.showLibrary({ saved:true,tracks:() => [] }).catch(handle)),
             settingRow('profilePosts','photo',() => openOwnFeed(user))
         ]),
@@ -2320,10 +2352,10 @@ function renderProfile(main) {
                 render();
             }),
             user.admin ? settingRow('admin','settings',() => go('admin')) : null,
-            user.admin ? settingRow('adminPortal','settings',() => location.assign('https://admin.teenista.me/')) : null,
-            settingRow('teenistaBlog','edit',() => location.assign('https://blog.teenista.me/'))
+            user.admin ? settingRow('adminPortal','launch',() => location.assign('https://admin.teenista.me/')) : null,
+            settingRow('teenistaBlog','feather',() => location.assign('https://blog.teenista.me/'))
         ]),
-        group('securityHeading',[settingRow('logout','arrow',signOut,'','danger')]),
+        group('sessionHeading',[settingRow('logout','logout',signOut,'','danger')]),
         el('p',{ class:'muted fine app-version' },t('appVersion'),' ',appVersion)));
 }
 
@@ -2341,9 +2373,9 @@ async function openSecurity() {
             applyBoot(await api('boot',undefined,{ refresh:1 }));
             showToast(t('saved'));
         }),
-        el('div',{ class:'setting-group' },
-            settingRow('activeSessions','user',() => openSessions().catch(handle)),
-            settingRow('blockedUsers','shield',() => openBlockedPeople().catch(handle)),
+        optionGroup(
+            settingRow('activeSessions','devices',() => openSessions().catch(handle)),
+            settingRow('blockedUsers','block',() => openBlockedPeople().catch(handle)),
             settingRow('twoStep','lock',() => openPassword(data),t(data.twoStep ? 'enabled' : 'disabled'))),
         el('p',{ class:'muted fine' },t('privacyCopy')));
     showDialog(t('privacySecurity'),body,'sheet');
@@ -2536,13 +2568,13 @@ async function openSessions() {
     showDialog(t('activeSessions'),el('div',{ class:'stack devices-page' },
         el('div',{ class:'devices-intro' },icon('desktop',46),el('p',{ class:'muted' },t('devicesHelp')),
             button(t('addDevice'),linkDevice,{ class:'button primary',icon:'plus' })),
-        el('h3',{},t('thisDevice')),current ? el('div',{ class:'setting-group' },item(current),
+        el('h3',{},t('thisDevice')),current ? optionGroup(item(current),
             others.length ? settingRow('endOthers','trash',async () => {
                 if (!await ask(t('endOthers'),t('confirmEndOthers'),t('endOthers'))) return openSessions();
                 try { await api('revokeOthers',{}); await openSessions(); } catch (error) { handle(error); }
             },'','danger') : null) : null,
         el('h3',{},t('otherSessions')),
-        others.length ? el('div',{ class:'setting-group' },...others.map(item)) : el('p',{ class:'muted' },t('none')),
+        others.length ? optionGroup(others.map(item)) : el('p',{ class:'muted' },t('none')),
         button(t('back'),() => openSecurity().catch(handle))),'sheet devices-sheet');
 }
 
@@ -3023,7 +3055,7 @@ async function newMessage() {
     }),'sheet');
     showDialog(t('newMessage'),el('div',{ class:'stack' },
         el('div',{ class:'search-box' },icon('search',17),search),
-        el('div',{ class:'setting-group compose-choices' },
+        el('div',{ class:'setting-group option-group compose-choices' },
             status.boot.settings.groups ? settingRow('newGroup','people',() => openGroup().catch(handle)) : null,
             settingRow('channelDirectory','broadcast',() => roomPanels.channels().catch(handle)),
             settingRow('newContact','plus',addContact),
@@ -3139,11 +3171,21 @@ async function syncStoryTray() {
     paintStoryTray();
 }
 
+const chatFormats = new Map();
+function chatFormat() {
+    const locale = lang();
+    if (!chatFormats.has(locale)) chatFormats.set(locale,{
+        time:new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),
+        day:new Intl.DateTimeFormat(locale,{month:'short',day:'numeric'}),
+        date:new Intl.DateTimeFormat(locale,{dateStyle:'medium'}),
+        count:new Intl.NumberFormat(locale),
+    });
+    return chatFormats.get(locale);
+}
+
 function roomTime(value) {
     const date = new Date(Number(value) * 1000);
-    const today = new Date().toDateString() === date.toDateString();
-    return new Intl.DateTimeFormat(lang(),today ? { hour:'2-digit',minute:'2-digit',hourCycle:'h23' } :
-        { month:'short',day:'numeric' }).format(date);
+    return (new Date().toDateString()===date.toDateString() ? chatFormat().time : chatFormat().day).format(date);
 }
 
 async function updatePreview(element, room) {
@@ -3378,7 +3420,7 @@ function attachRoomPress(item,row,start,end,current) {
         const make = ({label,glyph,run}) => el('button',{ type:'button',class:'room-swipe-button','data-action':glyph,
             'aria-label':t(label),
             onclick:() => { reset(); Promise.resolve(run(row)).catch(handle); } },
-            el('span',{ class:'room-swipe-glyph','aria-hidden':'true' },messageMenuIcon(glyph)));
+            el('span',{ class:'room-swipe-glyph','aria-hidden':'true' },icon(glyph,20)));
         start.replaceChildren(...leading.map(make));
         end.replaceChildren(...trailing.map(make));
     }
@@ -3399,9 +3441,9 @@ function roomMenuActions(room) {
     const unread = marked || Boolean(Number(room.unread));
     const pinned = Boolean(Number(room.pinned));
     const muted = Boolean(Number(room.muted));
-    return [[action(unread ? 'markChatRead' : 'markUnread','chats',unread ? 'readAll' : 'mark',true),
-        action(pinned ? 'unpinChat' : 'pinChat','pin','pin',!pinned)],[
-        action(muted ? 'unmuteChat' : 'muteChat',muted ? 'bell' : 'mute','mute',!muted),
+    return [[action(unread ? 'markChatRead' : 'markUnread',unread ? 'checkChat' : 'chats',unread ? 'readAll' : 'mark',true),
+        action(pinned ? 'unpinChat' : 'pinChat',pinned ? 'unpin' : 'pin','pin',!pinned)],[
+        action(muted ? 'unmuteChat' : 'muteChat',muted ? 'bell' : 'mutedBell','mute',!muted),
         { label:'deleteChat',glyph:'trash',run:async () => {
             if (await ask(t('deleteChat'),t('confirmDeleteChat'),t('delete'))) await apply('delete');
         } },
@@ -3410,12 +3452,12 @@ function roomMenuActions(room) {
 
 function openRoomMenu(room,row,contact) {
     const [leading,trailing] = roomMenuActions(room);
-    const options = [...leading,trailing[0],{ label:'chatTheme',glyph:'edit',run:() => openChatTheme(room) },trailing[1]];
+    const options = [...leading,trailing[0],{ label:'chatTheme',glyph:'palette',run:() => openChatTheme(room) },trailing[1]];
     const actions = el('div',{ class:'message-context-actions' },
         el('span',{ class:'message-context-highlight','aria-hidden':'true' }),
         ...options.map(({label,glyph,run}) => {
             const control = actionButton(label,run);
-            control.prepend(messageMenuIcon(glyph));
+            control.prepend(icon(glyph,20));
             if (glyph==='trash') control.classList.add('message-context-danger');
             return control;
         }));
@@ -3460,13 +3502,17 @@ function openRoomMenu(room,row,contact) {
     }).catch(() => {});
 }
 
+let roomsRequest = 0,roomsApplied = 0;
 async function syncRooms() {
     if (offlineMode || !status.boot?.user?.home || status.tab !== 'chats') return;
-    const previous = new Map(status.rooms.map(room => [room.id,room]));
+    const request = ++roomsRequest;
     const user = status.boot.user.id;
     const updated = await api('rooms');
     if (offlineMode || status.tab!=='chats' || status.boot?.user?.id!==user) return;
     if (serverChatGeneration !== undefined && updated.chatGeneration < serverChatGeneration) return;
+    if (request<roomsApplied) return;
+    roomsApplied = request;
+    const previous = new Map(status.rooms.map(room => [room.id,room]));
     const reset = serverChatGeneration !== undefined && updated.chatGeneration !== serverChatGeneration;
     serverChatGeneration = updated.chatGeneration;
     status.rooms = updated.rooms;
@@ -3540,9 +3586,10 @@ function syncChannels() {
     const owner = status.boot.user.id;
     channelsPending = api('channels').then(({channels}) => {
         if (offlineMode || status.boot?.user?.id!==owner || status.tab!=='chats') return;
+        const signature = JSON.stringify(channels);
+        if (signature===offlineChannelList && signature===JSON.stringify(status.channels)) return;
         const previous = new Map(status.channels.map(channel => [channel.id,Number(channel.latest)]));
         status.channels = channels;
-        const signature = JSON.stringify(channels);
         if (status.key && offlineChannelList!==signature) {
             offlineChannelList = signature;
             rememberOfflineChannels(owner,channels).catch(()=> { offlineChannelList=undefined; });
@@ -3666,14 +3713,16 @@ function updateStage() {
         { class:'icon-button to-latest',icon:'down',iconOnly:true });
     latest.hidden = true;
     messages.append(older,list,newer,loading);
-    const releaseAnchor = () => { if (messages.isConnected) restorePosition = undefined; };
+    const releaseAnchor = () => {
+        if (messages.isConnected && list.getAttribute('aria-busy')==='false') restorePosition = undefined;
+    };
     for (const type of ['pointerdown','touchstart','wheel','keydown']) {
         messages.addEventListener(type,releaseAnchor,{ passive:true });
     }
     messages.addEventListener('scroll', () => {
         if (!messages.isConnected) return;
         allowScroll = !historyGap && !restorePosition && messages.scrollHeight - messages.clientHeight - messages.scrollTop < 48;
-        latest.hidden = allowScroll;
+        if (latest.hidden!==allowScroll) latest.hidden = allowScroll;
     });
     const closed = Boolean(Number(room.closed));
     const writable = Boolean(Number(room.writable ?? 1));
@@ -3718,6 +3767,7 @@ function updateStage() {
             loading.className = 'chat-history-error';
             loading.replaceChildren(el('p',{},errorText(error)),button(t('retry'),() => {
                 loading.hidden = true;
+                list.setAttribute('aria-busy','true');
                 loadHistory();
             },{ class:'button' }));
             loading.hidden = false;
@@ -3813,19 +3863,26 @@ function bindKeyboardDismiss(stage,scroll) {
 }
 
 function groupPresence(room) {
-    const format = new Intl.NumberFormat(lang());
+    const format = chatFormat().count;
     return format.format(room.member_count ?? 0)+' '+t('groupMembers').toLowerCase()+' · '+
         format.format(room.online_count ?? 0)+' '+t('online').toLowerCase();
 }
 
 function openConversationTools(room) {
     const current = status.rooms.find(item=>item.id===room.id) ?? room;
-    showDialog(t('conversationMenu'),el('div',{ class:'stack' },
-        !current.peer ? button(t('groupSettings'),() => roomPanels.groupPanel(current.id).catch(handle),{ icon:'settings' }) : null,
-        !current.peer && !Number(current.closed) ? button(t('watchTogether'),() => openPlayback(current),{ icon:'play' }) : null,
-        button(t('sharedMusic'),() => music.showLibrary(roomMusic(current.id)).catch(handle),{ icon:'music' }),
-        button(t('chatTheme'),() => openChatTheme(current),{ icon:'edit' }),
-        button(t('conversationMenu'),() => openRoomMenu(current),{ icon:'more' })),'sheet');
+    const [[read,pin],[mute,remove]] = roomMenuActions(current);
+    const command = ({label,glyph,run}) => menuAction(label,glyph,run,{ danger:glyph==='trash' });
+    const details = current.peer ? () => openProfile(current.peer) : () => roomPanels.groupPanel(current.id);
+    const identity = el('button',{ type:'button',class:'option-identity',onclick:() => details().catch(handle) },
+        avatar(current),el('span',{ class:'truncate' },el('strong',{ dir:'auto' },titleOf(current)),
+            el('small',{},t(current.peer ? 'profile' : 'groupSettings'))),icon('chevronForward',18));
+    showDialog(t('conversationMenu'),el('section',{ class:'option-stack' },identity,
+        optionGroup(menuAction('searchMessages','search',() => openChatSearch(current)),
+            menuAction('sharedMusic','music',() => music.showLibrary(roomMusic(current.id)),{ next:true }),
+            !current.peer && !Number(current.closed) ? menuAction('watchTogether','play',() => openPlayback(current)) : null,
+            menuAction('chatTheme','palette',() => openChatTheme(current),{ next:true,value:t('theme_'+(current.theme || 'default')) })),
+        optionGroup(command(mute),command(pin),command(read)),
+        optionGroup(command(remove))),'sheet option-sheet');
 }
 
 function updateGroupPin(stage,room) {
@@ -3977,7 +4034,7 @@ function validateText(text) {
 }
 
 function outboxMessage(entry) {
-    const timeLabel = new Date(entry.created).toLocaleTimeString(lang(),{ hour:'2-digit',minute:'2-digit',hourCycle:'h23' });
+    const timeLabel = chatFormat().time.format(entry.created);
     const reply = entry.header.reply;
     entry.stateNode = el('span',{ class:'outbox-state' });
     entry.node = el('article',{ class:'message outgoing text-message outbox-message','data-outbox':entry.id,
@@ -4202,7 +4259,7 @@ function viewChatMedia(initial,room,origin) {
     earlier.prepend(icon('history',18));
     const forward = button(t('forward'),() => forwardMessage(slides[index].payload).catch(handle),
         { iconOnly:true,class:glass });
-    forward.append(messageMenuIcon('forward'));
+    forward.append(icon('forward',20));
     const jump = button(t('showMediaMessage'),() => {
         const node = messageCache.get(slides[index].item.id)?.node;
         if (!node?.isConnected) return showToast(t('replyUnavailable'));
@@ -4571,7 +4628,7 @@ function openAttachment(room,gifs) {
             button(t('importMedia'),() => { if (!busy) photos.click(); },{ icon:'photo',class:'attachment-choice' }),
             button(t('pickMusic'),() => { if (!busy) tracks.click(); },{ icon:'music',class:'attachment-choice' }),
             button(t('browseFiles'),() => { if (!busy) files.click(); },{ icon:'file',class:'attachment-choice' }),
-            gifs ? button(t('packs'),() => { closeDialog(); gifs(); },{ icon:'smile',class:'attachment-choice' }) : null));
+            gifs ? button(t('packs'),() => { closeDialog(); gifs(); },{ icon:'sticker',class:'attachment-choice' }) : null));
     let imported = [];
     let busy = false;
     function renderGallery() {
@@ -4584,15 +4641,14 @@ function openAttachment(room,gifs) {
             return el('button',{ type:'button',class:'gallery-item','aria-label':file.name,onclick:() => edit(file) },
                 thumb,video ? icon('play',18) : null);
         }));
-        if (!imported.length) gallery.append(el('div',{ class:'gallery-empty' },
-            icon('photo',26),el('p',{},t('galleryPermission'))));
+        gallery.hidden = !imported.length;
     }
     function restore(sent) {
         if (sent) imported = imported.filter(file=>file!==sent);
         activity.textContent = '';
         if (sent && !imported.length) return closeDialog();
         renderGallery();
-        showDialog(t('recentMedia'),chooser,'sheet attachment-sheet');
+        showDialog(t(imported.length ? 'recentMedia' : 'attachment'),chooser,'sheet attachment-sheet');
     }
     async function edit(file) {
         if (busy) return;
@@ -5115,7 +5171,7 @@ function openChatTheme(room) {
         el('legend',{ class:'sr-only' },t('chatTheme')),
         ...chatThemes.map(theme => el('label',{ class:'chat-theme-choice','data-theme':theme },
             el('input',{ type:'radio',name:'theme',value:theme,checked:theme===current }),
-            el('span',{ class:'theme-swatch' }),t('theme_'+theme))));
+            el('span',{ class:'theme-swatch','aria-hidden':'true' },el('i'),el('i')),el('span',{},t('theme_'+theme)))));
     showDialog(t('chatTheme'),form([options],t('save'),async ({theme}) => {
         const answer = await api('chatTheme',{ room:room.id,theme });
         const saved = status.rooms.find(item=>item.id===room.id);
@@ -5418,6 +5474,20 @@ function forwardSelection() {
     }).catch(handle);
 }
 
+// Local removals can happen while older history is open and polling is paused.
+function removeChatEntry(entry) {
+    const {node,item} = entry;
+    const list = node.parentElement;
+    const previous = node.previousElementSibling;
+    const next = node.nextElementSibling;
+    if (previous?.classList.contains('message-day') && !next?.matches('.message[data-entry]')) previous.remove();
+    if (next?.classList.contains('message-continues')) next.classList.remove('message-continues');
+    if (restorePosition?.id===item.id) restorePosition = undefined;
+    node.remove();
+    messageCache.delete(item.id);
+    if (list) delete list.dataset.calendar;
+}
+
 function deleteSelection() {
     const entries = activeSelection();
     const room = status.room;
@@ -5427,8 +5497,7 @@ function deleteSelection() {
             await api('delete',{ id:entry.item.id,everyone });
             if (status.room !== room) return;
             selectedMessages?.delete(entry.item.id);
-            entry.node.remove();
-            messageCache.delete(entry.item.id);
+            removeChatEntry(entry);
             paintSelection();
         }
         endMessageSelection();
@@ -5450,10 +5519,7 @@ function messageOptions(item, payload, room, anchor, contact) {
         await api('delete',{ id:item.id,everyone });
         closeDialog();
         const cached = messageCache.get(item.id);
-        if (cached) {
-            cached.node.remove();
-            messageCache.delete(item.id);
-        }
+        if (cached) removeChatEntry(cached);
         await refreshChat();
     };
     const rect = anchor.querySelector('.bubble').getBoundingClientRect();
@@ -5463,7 +5529,7 @@ function messageOptions(item, payload, room, anchor, contact) {
                 await setMessageReaction(item,room,emoji).catch(handle);
             } },emoji))) : null;
     const dress = (element,glyph) => {
-        element.prepend(messageMenuIcon(glyph));
+        element.prepend(icon(glyph,20));
         if (glyph === 'trash') element.classList.add('message-context-danger');
         return element;
     };
@@ -5609,7 +5675,7 @@ function makeMessage(item, room, entry) {
     const display = el('div',{ class:'message-content',dir:'auto' },entry.payload?.header.text ?? (item.wrapped && !Number(item.deleted) ?
         el('span',{ class:'message-placeholder',role:'status','aria-label':t('loading') }) :
         t(Number(item.deleted) ? 'deleted' : 'oldDevice')));
-    const timestamp = new Date(Number(item.created) * 1000).toLocaleTimeString(lang(),{ hour:'2-digit',minute:'2-digit',hourCycle:'h23' });
+    const timestamp = chatFormat().time.format(Number(item.created) * 1000);
     const receipt = own && !Number(item.deleted) ? el('span',{ class:'receipt' }) : null;
     const reactionBox = el('div',{ class:'message-reactions',hidden:true });
     const showAuthor = !own && !room.peer;
@@ -5707,8 +5773,8 @@ function makeMessage(item, room, entry) {
             display.textContent = t('locked');
             if (error.message === 'deviceUntrusted') display.append(actionButton('deviceKey',async () => {
                 await roomKeys(room.id);
-                messageCache.delete(item.id);
-                node.remove();
+                const entry = messageCache.get(item.id);
+                if (entry?.node===node) removeChatEntry(entry);
                 await refreshChat();
             }));
         });
@@ -5829,8 +5895,8 @@ async function jumpToLatest(smooth = true) {
     restorePosition = undefined;
     allowScroll = true;
     if (historyGap) {
-        clearChatWindow();
-        await refreshChat();
+        // Keep the readable window until the replacement request succeeds.
+        await refreshChat(false,null,false,true);
     } else if (smooth) scrollToEnd('smooth');
     else await refreshChat();
 }
@@ -5844,31 +5910,34 @@ async function pageChatHistory(button,older) {
     finally { button.disabled = false; }
 }
 
-async function refreshChat(older = false,focus = null,newer = false) {
+async function refreshChat(older = false,focus = null,newer = false,latest = false) {
     const room = status.rooms.find(entry => entry.id === status.room);
     const list = document.querySelector('#messages');
     if (!room || !list || (older && !olderBefore && !focus)) return;
-    const paging = older || newer || focus!==null;
+    const paging = older || newer || focus!==null || latest;
     if (!paging && (historyGap || historyPagePending)) return;
     if (paging && historyPagePending) return;
     if (paging) historyPagePending = true;
     const current = chatGeneration;
     const revision = historyRevision;
     try {
-        await readChatWindow(room,list,older,focus,newer,revision);
+        await readChatWindow(room,list,older,focus,newer,revision,latest);
     } finally {
         if (paging && current===chatGeneration && list.isConnected) historyPagePending = false;
     }
 }
 
-async function readChatWindow(room,list,older,focus,newer,revision) {
+async function readChatWindow(room,list,older,focus,newer,revision,replaceWindow) {
     const current = chatGeneration;
     const scroll = list.closest('.message-scroll');
-    const latestSeen = [...messageCache.values()].reduce((latest,entry) =>
-        entry.node.isConnected && (!entry.item.wrapped || entry.pending) ? Math.max(latest,Number(entry.item.seq)) : latest,0);
-    const newest = [...messageCache.values()].reduce((seq,entry) => Math.max(seq,Number(entry.item.seq)),0);
+    let latestSeen = 0,newest = 0;
+    for (const {node,item,pending} of messageCache.values()) {
+        const seq = Number(item.seq);
+        newest = Math.max(newest,seq);
+        if (node.isConnected && (!item.wrapped || pending)) latestSeen = Math.max(latestSeen,seq);
+    }
     if (newer && (!historyGap || !newest)) return;
-    const query = newer ? { room:room.id,after:newest,inline:0 } :
+    const query = replaceWindow ? {room:room.id,inline:0} : newer ? { room:room.id,after:newest,inline:0 } :
         focus || older ? { room:room.id,before:focus ?? olderBefore,inline:0 } :
         { room:room.id,inline:latestSeen,...(olderBefore ? { floor:olderBefore } : {}),...(messageClock ? { since:messageClock } : {}) };
     const initial = list.getAttribute('aria-busy')==='true' && !older && !newer && !focus;
@@ -5882,13 +5951,17 @@ async function readChatWindow(room,list,older,focus,newer,revision) {
     if (current !== chatGeneration || revision!==historyRevision || !list.isConnected) return;
     const { messages,receipts,stale = [],changed = [],reactions = {},hasMore = messages.length===40 } = result;
     const latestPage = !older && !focus && !newer;
-    if (latestPage && (historyGap || historyPagePending)) return;
+    if (replaceWindow) {
+        clearChatWindow();
+        restorePosition = undefined;
+        newest = 0;
+    } else if (latestPage && (historyGap || historyPagePending)) return;
     if (latestPage && result.clock) {
         const clock = Number(result.clock);
         if (messageClock && clock < messageClock) return;
         messageClock = clock;
     }
-    const animateNew = list.getAttribute('aria-busy') === 'false' && allowScroll && latestPage;
+    const animateNew = !initial && !replaceWindow && allowScroll && latestPage;
     const heights = geometry && geometry.width===scroll.clientWidth ? geometry.heights : null;
     if (initial && restorePosition) {
         historyGap = Boolean(result.resumedGap);
@@ -5898,8 +5971,10 @@ async function readChatWindow(room,list,older,focus,newer,revision) {
             allowScroll = !restorePosition && !historyGap;
         }
     }
-    list.setAttribute('aria-busy','false');
-    scroll.querySelector('.chat-history-loading,.chat-history-error')?.remove();
+    if (initial) list.setAttribute('aria-busy','false');
+    if (initial || list.childElementCount===0) scroll.querySelector('.chat-history-loading,.chat-history-error')?.remove();
+    const dayKey = lang()+new Date().toDateString();
+    let layoutChanged = initial || replaceWindow || !latestPage || list.dataset.calendar!==dayKey;
     const responseIds = new Set(messages.map(item => item.id));
     const staleIds = new Set(stale);
     const removedLocal = new Set([...stale,...messages.filter(item=>Number(item.deleted)).map(item=>item.id)]);
@@ -5926,6 +6001,7 @@ async function readChatWindow(room,list,older,focus,newer,revision) {
         if (latestPage && (staleIds.has(id) || ((!first || Number(entry.item.seq) >= first) && !responseIds.has(id)))) {
             entry.node.remove();
             messageCache.delete(id);
+            layoutChanged = true;
         }
     }
     for (const item of [...messages,...changed]) {
@@ -5938,6 +6014,7 @@ async function readChatWindow(room,list,older,focus,newer,revision) {
         }
         const signature = [item.deleted,item.wrapped,item.version,item.edited,item.group_admin,item.avatar,Boolean(status.key),lang()].join(':');
         if (!entry || entry.signature !== signature || !entry.node.isConnected) {
+            layoutChanged = true;
             const animate = animateNew && !entry && !local && Number(item.seq) > latestSeen;
             entry?.node.remove();
             entry = { item,signature };
@@ -5961,60 +6038,70 @@ async function readChatWindow(room,list,older,focus,newer,revision) {
         }
         updateReceipts(entry.receipt,item,receipts);
     }
-    const sorted = [...messageCache.values()].sort((a,b) => Number(a.item.seq) - Number(b.item.seq));
-    const overflow = Math.max(0,sorted.length-maxChatWindow);
-    const trimEnd = older || (focus && !latestPage);
-    const removed = overflow ? sorted.splice(trimEnd ? maxChatWindow : 0,overflow) : [];
-    for (const entry of removed) {
-        entry.node.remove();
-        messageCache.delete(entry.item.id);
-    }
-    if (trimEnd && overflow) historyGap = true;
-    if (newer) historyGap = hasMore;
-    const dates = new Map([...list.querySelectorAll('.message-day')].map(node => [node.dataset.day,node]));
-    const today = new Date();
-    const yesterday = new Date(today.getFullYear(),today.getMonth(),today.getDate()-1);
-    const dateFormat = new Intl.DateTimeFormat(lang(),{ dateStyle:'medium' });
-    let day, previous, position = list.firstElementChild;
-    const place = node => {
-        if (position === node) position = node.nextElementSibling;
-        else list.insertBefore(node,position);
-    };
-    for (const entry of sorted) {
-        const date = new Date(Number(entry.item.created)*1000);
-        const key = date.toDateString();
-        if (day !== key) {
-            const label = dates.get(key) ?? el('div',{ class:'message-day','data-day':key });
-            const title = key === today.toDateString() ? t('chatToday') :
-                key === yesterday.toDateString() ? t('chatYesterday') : dateFormat.format(date);
-            if (label.textContent !== title) label.textContent = title;
-            place(label);
-            dates.delete(key);
-            day = key;
-            previous = null;
+    // A poll can change only read receipts or reactions. Leave the scroller untouched in that case.
+    if (layoutChanged) {
+        list.dataset.calendar = dayKey;
+        const sorted = [...messageCache.values()].sort((a,b) => Number(a.item.seq) - Number(b.item.seq));
+        const overflow = Math.max(0,sorted.length-maxChatWindow);
+        const trimEnd = older || (focus && !latestPage);
+        const removed = overflow ? sorted.splice(trimEnd ? maxChatWindow : 0,overflow) : [];
+        for (const entry of removed) {
+            entry.node.remove();
+            messageCache.delete(entry.item.id);
         }
-        entry.node.classList.toggle('message-continues',previous?.sender === entry.item.sender &&
-            !Number(previous.deleted) && !Number(entry.item.deleted) && Number(entry.item.created)-Number(previous.created) <= 120);
-        place(entry.node);
-        previous = entry.item;
+        if (trimEnd && overflow) historyGap = true;
+        if (newer) historyGap = hasMore;
+        const dates = new Map([...list.querySelectorAll('.message-day')].map(node => [node.dataset.day,node]));
+        const today = new Date();
+        const yesterday = new Date(today.getFullYear(),today.getMonth(),today.getDate()-1);
+        const dateFormat = chatFormat().date;
+        let day, previous, position = list.firstElementChild;
+        const place = node => {
+            if (position === node) position = node.nextElementSibling;
+            else list.insertBefore(node,position);
+        };
+        for (const entry of sorted) {
+            const date = new Date(Number(entry.item.created)*1000);
+            const key = date.toDateString();
+            if (day !== key) {
+                const label = dates.get(key) ?? el('div',{ class:'message-day','data-day':key });
+                const title = key === today.toDateString() ? t('chatToday') :
+                    key === yesterday.toDateString() ? t('chatYesterday') : dateFormat.format(date);
+                if (label.textContent !== title) label.textContent = title;
+                place(label);
+                dates.delete(key);
+                day = key;
+                previous = null;
+            }
+            entry.node.classList.toggle('message-continues',previous?.sender === entry.item.sender &&
+                !Number(previous.deleted) && !Number(entry.item.deleted) && Number(entry.item.created)-Number(previous.created) <= 120);
+            place(entry.node);
+            previous = entry.item;
+        }
+        for (const label of dates.values()) label.remove();
+        if (selectedMessages) {
+            for (const id of selectedMessages) if (!messageCache.has(id)) selectedMessages.delete(id);
+            paintSelection();
+        }
+        olderBefore = sorted[0] ? Number(sorted[0].item.seq) : null;
+        const olderControl = scroll.querySelector('#older-messages');
+        if (!olderBefore) olderControl.hidden = true;
+        else if (overflow && !trimEnd) olderControl.hidden = false;
+        else if (!previousFloor || jump || catchUp || (older || focus) && first && first<=previousFloor) olderControl.hidden = !hasMore;
+        scroll.querySelector('#newer-messages').hidden = !historyGap;
+        const latestButton = scroll.closest('.chat-stage').querySelector('.to-latest');
+        if (historyGap || restorePosition) latestButton.hidden = false;
+        if (initial) alignReadingPosition(scroll);
+        else if (anchor?.isConnected) {
+            const id = anchor.dataset.entry;
+            restorePosition = { id,seq:messageCache.get(id).item.seq,offset:anchorTop-appendTarget.top };
+            allowScroll = false;
+            latestButton.hidden = false;
+            alignReadingPosition(scroll);
+        }
+        else if (older && !jump) scroll.scrollTop += scroll.scrollHeight-currentHeight;
+        else if (allowScroll && latestPage) scrollToEnd();
     }
-    for (const label of dates.values()) label.remove();
-    if (selectedMessages) {
-        for (const id of selectedMessages) if (!messageCache.has(id)) selectedMessages.delete(id);
-        paintSelection();
-    }
-    olderBefore = sorted[0] ? Number(sorted[0].item.seq) : null;
-    const olderControl = scroll.querySelector('#older-messages');
-    if (!olderBefore) olderControl.hidden = true;
-    else if (overflow && !trimEnd) olderControl.hidden = false;
-    else if (!previousFloor || jump || catchUp || (older || focus) && first && first<=previousFloor) olderControl.hidden = !hasMore;
-    scroll.querySelector('#newer-messages').hidden = !historyGap;
-    const latestButton = scroll.closest('.chat-stage').querySelector('.to-latest');
-    if (historyGap || restorePosition) latestButton.hidden = false;
-    if (initial) alignReadingPosition(scroll);
-    else if (anchor?.isConnected) scroll.scrollTop += anchor.getBoundingClientRect().top-anchorTop;
-    else if (older && !jump) scroll.scrollTop += scroll.scrollHeight-currentHeight;
-    else if (allowScroll && latestPage) scrollToEnd();
 
     const latest = messages.findLast(item => item.sender !== status.boot.user.id && !Number(item.deleted));
     if (latest && latestPage && !historyGap && !document.hidden && Number(room.writable ?? 1)) {

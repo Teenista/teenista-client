@@ -7,7 +7,7 @@
 <p align="center">A city of conversations.</p>
 <p align="center"><a href="https://teenista.me/">Official website</a> · <a href="https://github.com/Teenista/teenista-client/issues">Issues & ideas</a> · <a href="CONTRIBUTING.md">Contribute</a> · <a href="LICENSE">GPLv3</a></p>
 
-Teenista is an installable web client for messaging, communities, and interactive city exploration. This repository provides the JavaScript, HTML, and CSS client source from release 62, together with a local development preview.
+Teenista is an installable web client for messaging, communities, and interactive city exploration. This repository provides the JavaScript, HTML, and CSS client source from release 63, together with a local development preview.
 
 The production server, database, deployment configuration, original brand artwork, and user data are operated separately by the project owner. The public development build uses neutral placeholder artwork and a loopback-only fixture server.
 

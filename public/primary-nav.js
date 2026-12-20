@@ -24,8 +24,8 @@ export function createPrimaryNav(select) {
         indicator,...items);
     let active = items[0], preview, gesture, skipClick = false, wheelTimer, wheelDistance = 0;
 
-    function paint(item = preview ?? active, horizontal = null, position = null) {
-        const { offsetLeft,offsetTop,offsetWidth,offsetHeight } = item;
+    function paint(item = preview ?? active, horizontal = null, position = null,metrics = item) {
+        const { offsetLeft,offsetTop,offsetWidth,offsetHeight } = metrics;
         indicator.hidden = !offsetWidth || !offsetHeight;
         if (indicator.hidden) return;
         const x = horizontal === true ? position - offsetWidth / 2 : offsetLeft;
@@ -74,17 +74,23 @@ export function createPrimaryNav(select) {
         const dx = event.clientX - gesture.x, dy = event.clientY - gesture.y;
         const along = Math.abs(horizontal ? dx : dy), across = Math.abs(horizontal ? dy : dx);
         if (!gesture.dragging && (along < 7 || along < across)) return;
-        gesture.dragging = true;
-        nav.setAttribute('data-dragging','');
-        const rail = nav.getBoundingClientRect();
-        const point = horizontal ? event.clientX - rail.left - nav.clientLeft : event.clientY - rail.top - nav.clientTop + nav.scrollTop;
-        const centers = items.map(item => horizontal ? item.offsetLeft + item.offsetWidth / 2 :
-            item.offsetTop + item.offsetHeight / 2);
+        if (!gesture.dragging) {
+            const rail = nav.getBoundingClientRect();
+            gesture.origin = horizontal ? rail.left + nav.clientLeft : rail.top + nav.clientTop - nav.scrollTop;
+            gesture.boxes = items.map(({offsetLeft,offsetTop,offsetWidth,offsetHeight}) =>
+                ({offsetLeft,offsetTop,offsetWidth,offsetHeight}));
+            gesture.centers = gesture.boxes.map(box => horizontal ? box.offsetLeft + box.offsetWidth/2 :
+                box.offsetTop + box.offsetHeight/2);
+            gesture.dragging = true;
+            nav.setAttribute('data-dragging','');
+        }
+        const { centers,origin,boxes } = gesture;
+        const point = (horizontal ? event.clientX : event.clientY) - origin;
         const position = Math.min(Math.max(...centers),Math.max(Math.min(...centers),point));
         const closest = centers.reduce((best,value,index) =>
             Math.abs(value - position) < Math.abs(centers[best] - position) ? index : best,0);
         previewItem(items[closest]);
-        paint(items[closest],horizontal,position);
+        paint(items[closest],horizontal,position,boxes[closest]);
     });
 
     function endGesture(event) {

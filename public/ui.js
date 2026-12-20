@@ -47,28 +47,29 @@ export function messageText(value,openHandle,hashtag) {
     return parts;
 }
 
+// Shared 24-unit artwork for navigation, management, messages and forms.
 const paths = {
-    conversations: 'M6 4h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7l-4 3V7a3 3 0 0 1 3-3ZM9 16v.5a2 2 0 0 0 2 2h6l4 3V11a2 2 0 0 0-2-2',
-    feather: 'm3 21 12-12M6 18v-6a4 4 0 0 1 1-3l5-5a5.65 5.65 0 1 1 8 8l-5 5a4 4 0 0 1-3 1H6Zm4-4h8',
-    atlas: 'm3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15',
-    shop: 'M4 10v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9M9 21v-6h6v6M2 9l4-6h12l4 6a3 3 0 0 1-5 2 3.4 3.4 0 0 1-5 0 3.4 3.4 0 0 1-5 0 3 3 0 0 1-5-2Z',
-    gear: 'M10 3c.6-1.6 3.4-1.6 4 0l.6 1.5 2.1 1.2 1.7-.2c1.9-.3 3.2 2 2.1 3.5l-1 1.3v3.4l1 1.3c1.1 1.5-.2 3.8-2.1 3.5l-1.7-.2-2.1 1.2L14 21c-.6 1.6-3.4 1.6-4 0l-.6-1.5-2.1-1.2-1.7.2c-1.9.3-3.2-2-2.1-3.5l1-1.3v-3.4L3.5 9c-1.1-1.5.2-3.8 2.1-3.5l1.7.2 2.1-1.2ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z',
+    conversations: 'M22 11.6a9.3 9.3 0 0 1-9.6 9.2 10.1 10.1 0 0 1-4.8-1.2l-5.3 1.7L4 16.4A9.1 9.1 0 0 1 2.5 11.6a9.75 9.75 0 0 1 19.5 0Z',
+    feather: 'M3 21 17 7M7 17l-2 .5.7-5.1L14 4.1a4.3 4.3 0 0 1 6 6l-3.2 3.2h-4.1l1.8 1.7-3.4 3.4L5 19',
+    atlas: 'M3 5.4 9 3l6 2.4L21 3v15.6L15 21l-6-2.4L3 21ZM9 3v15.6M15 5.4V21',
+    shop: 'M6 7h12a2.1 2.1 0 0 1 2.1 2L21 18a2.6 2.6 0 0 1-2.6 2.9H5.6A2.6 2.6 0 0 1 3 18l.9-9A2.1 2.1 0 0 1 6 7ZM8.5 9V6a3.5 3.5 0 0 1 7 0v3',
+    gear: 'M9.6 3.4a2.8 2.8 0 0 1 4.8 0l.5.8a2.2 2.2 0 0 0 2.1 1l1-.1a2.8 2.8 0 0 1 2.4 4.1l-.5 1a3.3 3.3 0 0 0 0 3.6l.5 1a2.8 2.8 0 0 1-2.4 4.1l-1-.1a2.2 2.2 0 0 0-2.1 1l-.5.8a2.8 2.8 0 0 1-4.8 0l-.5-.8a2.2 2.2 0 0 0-2.1-1l-1 .1a2.8 2.8 0 0 1-2.4-4.1l.5-1a3.3 3.3 0 0 0 0-3.6l-.5-1A2.8 2.8 0 0 1 6 5.1l1 .1a2.2 2.2 0 0 0 2.1-1ZM15.3 12a3.3 3.3 0 1 1-6.6 0 3.3 3.3 0 0 1 6.6 0Z',
     link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 1 0-7-7L12 5m2 6a5 5 0 0 0-7.5-.5l-3 3a5 5 0 1 0 7 7L12 19',
     history: 'M3 5v5h5m-5 0a9 9 0 1 1 .3 5M12 7v5l4 2',
-    userPlus: 'M12 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM2 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m2-10h6m-3-3v6',
+    userPlus: 'M13.5 7.3a3.8 3.8 0 1 1-7.6 0 3.8 3.8 0 0 1 7.6 0ZM2.5 20v-1.1c0-3.2 3.3-5.1 7.2-5.1 3.8 0 7.3 1.9 7.3 5.1V20m2-14v6m-3-3h6',
     broadcast: 'M4 8h5l11-5v17L9 15H4a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2ZM9 8v7m-4 0 2 6h4l-2-6',
     minus: 'M5 12h14',
-    locate: 'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM2 12h2m16 0h2M12 2v2m0 16v2',
+    locate: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM12 1v3m0 16v3M1 12h3m16 0h3M14.4 12a2.4 2.4 0 1 1-4.8 0 2.4 2.4 0 0 1 4.8 0Z',
     share: 'M21 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM9 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM8.5 10.5l7-4m-7 7 7 4',
     launch: 'M5 19 19 5M6 5h13v13',
     calendar: 'M11 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v4M3 9h17M8 2v4m7-4v4m7 11a5 5 0 1 1-10 0 5 5 0 1 1 10 0Zm-5-3v3l2 1',
     chats: 'M21 11.6a9 9 0 0 1-13 8.1L3 21l1.3-5A9 9 0 1 1 21 11.6Z',
     tweets: 'M4 5h16v13H9l-5 3V5Zm4 4h8m-8 4h5',
-    map: 'M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+    map: 'M19.2 10.5c0 4.7-4.9 9.2-7.2 11.2-2.3-2-7.2-6.5-7.2-11.2a7.2 7.2 0 1 1 14.4 0ZM14.6 10.2a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0Z',
     home: 'm3 11 9-8 9 8M6 9v12h12V9M10 21v-7h4v7',
-    at: 'M16 8v5a2.5 2.5 0 0 0 5 0v-1a9 9 0 1 0-5.8 8.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
-    people: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4m-6-6a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm4-4a4 4 0 0 1 0 8',
-    user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m12-12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+    at: 'M16 8v6.2c0 3.6 5.5 1.4 5.5-3.1A9.5 9.5 0 1 0 16.3 20M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+    people: 'M14 8a3.7 3.7 0 1 1-7.4 0 3.7 3.7 0 0 1 7.4 0ZM3 20v-1.2c0-2.8 2.6-4.4 7.3-4.4s7.2 1.6 7.2 4.4V20ZM17 4.4a3.8 3.8 0 0 1 0 7.2m2 3.3c1.7.7 2.5 1.9 2.5 3.8V20',
+    user: 'M16.2 7a4.2 4.2 0 1 1-8.4 0 4.2 4.2 0 0 1 8.4 0ZM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1Z',
     plane: 'm3 11 18-8-5 18-5-7-8-3Zm8 3L21 3',
     arrow: 'M4 12h15m-6-6 6 6-6 6',
     back: 'M20 12H5m6-6-6 6 6 6',
@@ -77,26 +78,26 @@ const paths = {
     lock: 'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3',
     lockRound: 'M8 10V7a4 4 0 1 1 8 0v3M7 10h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Zm5 4v3',
     plus: 'M12 5v14M5 12h14',
-    clip: 'M8 13l6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l9-9',
-    mic: 'M9 10V6a3 3 0 0 1 6 0v4a3 3 0 0 1-6 0Zm-3 0a6 6 0 0 0 12 0m-6 6v5m-4 0h8',
+    clip: 'm20 11-8.6 8.6a5.4 5.4 0 1 1-7.6-7.7l9.1-9.1a3.6 3.6 0 0 1 5.1 5.1l-9 9a1.8 1.8 0 0 1-2.5-2.6l8.4-8.4',
+    mic: 'M8.4 6a3.6 3.6 0 0 1 7.2 0v5a3.6 3.6 0 0 1-7.2 0ZM5 11a7 7 0 0 0 14 0M12 18v4',
     smile: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 14a5 5 0 0 0 8 0m-7-4h.01m6 0h.01',
     more: 'M5 12h.01M12 12h.01M19 12h.01',
     close: 'm6 6 12 12M18 6 6 18',
     shield: 'm12 22 3-2a10 10 0 0 0 5-9V5l-8-3-8 3v6a10 10 0 0 0 5 9l3 2Zm-3-10 2 2 4-4',
-    search: 'm20 20-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
-    bell: 'M6 9a6 6 0 0 1 12 0c0 3 1 4.5 2 6H4c1-1.5 2-3 2-6Zm4 9a2 2 0 0 0 4 0',
+    search: 'M18 10.7a7.3 7.3 0 1 1-14.6 0 7.3 7.3 0 0 1 14.6 0ZM16 16l5.2 5.2',
+    bell: 'M9 19a3.2 3.2 0 0 0 6 0M5.5 10c0-4 2.7-7 6.5-7s6.5 3 6.5 7c0 3 1.4 4.1 2 5.3.6 1.3-.1 2.4-1.5 2.4H5c-1.4 0-2.1-1.1-1.5-2.4.6-1.2 2-2.3 2-5.3Z',
     spark: 'M12 2c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10Z',
-    edit: 'M12 5H5v14h14v-7m-9 2 1-4 7-7 3 3-7 7-4 1Z',
-    settings: 'M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-5 0v6',
-    globe: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18m-9-9c4 5 4 13 0 18-4-5-4-13 0-18Z',
-    photo: 'M3 5h18v14H3zm0 11 5-5 4 4 3-3 6 6M16 9h.01',
-    file: 'M5 3h9l5 5v13H5Zm9 0v6h5M8 13h8m-8 4h6',
+    edit: 'M12 5H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-6M18 3a2.1 2.1 0 0 1 3 3l-9.2 9.2-4 .9 1-3.9ZM16 5l3 3',
+    settings: 'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z',
+    globe: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18M12 3c-5.4 4.2-5.4 13.8 0 18M12 3c5.4 4.2 5.4 13.8 0 18Z',
+    photo: 'M6 4h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3ZM3 16l4-4a2 2 0 0 1 3 0l6 6m-2-2 2-2a2 2 0 0 1 3 0l2 2M16 8.7a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
+    file: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Zm0 0v5h5M9 12h6m-6 4h4',
     down: 'm6 9 6 6 6-6',
     up: 'm6 15 6-6 6 6',
     requests: 'M4 5h16v13H4Zm0 8h5l2 2h2l2-2h5m-8-6v4m-2-2h4',
-    heart: 'M20.5 9c0 3-8.5 9-8.5 9s-8.5-6-8.5-9a4 4 0 0 1 8.5-1 4 4 0 0 1 8.5 1Z',
+    heart: 'M12 21c-4-3-9.6-7.3-9.6-12.4a5.2 5.2 0 0 1 9.6-2.8 5.2 5.2 0 0 1 9.6 2.8C21.6 13.7 16 18 12 21Z',
     repost: 'm16 3 4 4-4 4M20 7H7a3 3 0 0 0-3 3v2m4 9-4-4 4-4m-4 4h13a3 3 0 0 0 3-3v-2',
-    shareTweet: 'M12 15V3m-4 4 4-4 4 4M7 11H5v10h14V11h-2',
+    shareTweet: 'M12 15V3m-4.5 4.4L12 3l4.5 4.4M6.5 10H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1.5',
     phone: 'M7 3h10v18H7zm0 15h10m-5 1h.01',
     mobile: 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm4 14h.01',
     sms: 'M4 5h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H8l-5 4V6a1 1 0 0 1 1-1Zm4 6.5h.01m4 0h.01m4 0h.01',
@@ -105,24 +106,41 @@ const paths = {
     eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm7 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
     eyeOff: 'm3 3 18 18M10 5.2c.7-.1 1.3-.2 2-.2 6 0 10 7 10 7a19 19 0 0 1-2.6 3.2M6.2 6.9A20 20 0 0 0 2 12s4 7 10 7c1.8 0 3.4-.6 4.8-1.4m-7.6-7.1a3 3 0 0 0 4.3 4.3',
     timer: 'M12 7v5l3 2M8 2h8m-4 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z',
-    camera: 'M4 6h4l2-2h4l2 2h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm8 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z',
+    camera: 'M8 6l1.4-2h5.2L16 6h3a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3ZM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
     waveform: 'M4 10v4m4-8v12m4-15v18m4-15v12m4-8v4',
-    bolt: 'm13 2-9 12h7l-1 8 10-12h-8l1-8Z',
+    bolt: 'M13.5 2 4 14h6.4l-.3 8L20 10h-6.7Z',
     desktop: 'M3 4h18v13H3zm9 13v4m-5 0h10',
-    pin: 'm9 3 6 1-1 5 3 4-1 1-8-2 1-1 2-3-2-5Zm2 11-2 7',
+    pin: 'm10 3 10.5 10.5M11 4l-3.4 6.1L4 11l9 9 .9-3.6L20 13M8.5 15.5 3 21',
     mute: 'm4 8 4 0 5-4v16l-5-4H4V8Zm13 1 4 6m0-6-4 6',
-    trash: 'M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7',
+    trash: 'M4 6h16M6 6l1 14h10l1-14M10 10v6m4-6v6M9 6V3h6v3',
     pause: 'M9 5v14m6-14v14',
-    play: 'm8 5 11 7-11 7z',
-    music: 'M9 18V5l11-2v13m-11 2a3 2 0 1 1-3-2c2 0 3 1 3 2Zm11-2a3 2 0 1 1-3-2c2 0 3 1 3 2ZM9 8l11-2',
+    play: 'M7 4.6 20 12 7 19.4Z',
+    music: 'M9 17.5V6l11-2.5v12M9 17.5a3.1 3.1 0 1 1-3-3l3-.2M20 15.5a3.1 3.1 0 1 1-3-3l3-.2M9 10l11-2.5',
     previousTrack: 'M5 5v14m14-14-10 7 10 7z',
     nextTrack: 'M19 5v14M5 5l10 7-10 7z',
     shuffle: 'M3 6h3c4 0 6 12 10 12h5m-4-4 4 4-4 4M3 18h3c1 0 2-1 3-3m4-6c1-2 2-3 3-3h5m-4-4 4 4-4 4',
     stop: 'M6 6h12v12H6z',
     market: 'M4 8h16l-2-4H6L4 8Zm0 0v12h16V8m-11 0v4h6V8',
-    refresh: 'M20 6v5h-5m5 0a8 8 0 1 0-1.6 6.5',
+    refresh: 'M20 4v6h-6m6 0a8.2 8.2 0 1 0-1.6 7.3',
     tick: 'm4 12 4.5 4.5L19 6',
-    ticks: 'm2.5 12 4.2 4.2L17 6m-5.8 10.1L21.5 6',
+    ticks: 'm1.7 12.5 4.8 4.4L16 7m-6 7.8 2.4 2.1L22.5 6.5',
+    copy: 'M8 3H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2m4-8h6l4 4v6a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zm5 0v5h5',
+    forward: 'M14 4v5c-6 0-9 3-10 9 2.5-2.8 5-4 10-4v5l7-7.5Z',
+    select: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-13 .1 2.7 2.7L16 9.5',
+    report: 'M5 21V4m0 1c5-4 8 4 14 0v10c-6 4-9-4-14 0',
+    chevronForward: 'm9 5 7 7-7 7',
+    palette: 'M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.5-3.3 2 2 0 0 1 1.5-3.4h1.7A3.3 3.3 0 0 0 21 11a9 9 0 0 0-9-8ZM7 12h.2M10 8h.2M15 8h.2M17 11h.2',
+    logout: 'M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4m6-13 5 5-5 5m5-5H9',
+    block: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM6 6l12 12',
+    userMinus: 'M12 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM2 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m2-10h6',
+    chart: 'M4 20h16M6 16v-5m6 5V4m6 12V8',
+    devices: 'M11 16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1M6 20h5m-2 0v-4m7-6h4a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z',
+    storage: 'M3 14l2-8a2 2 0 0 1 2-1.5h10A2 2 0 0 1 19 6l2 8M6 13h12a3 3 0 0 1 3 3v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-1a3 3 0 0 1 3-3Zm1 3.5h.2m3 0h.2',
+    crown: 'm3 6 5 4 4-7 4 7 5-4-2 10H5ZM6 20h12',
+    mutedBell: 'm3 3 18 18M6 8a9 9 0 0 0-.5 3c0 3-2 4-2 5.5V17H17M10 20a3 3 0 0 0 4 0M9 4a6.4 6.4 0 0 1 9.5 5.5c0 1.5 0 2 .5 3',
+    unpin: 'M3 3l18 18M10 3l11 11m-2-2-2 1M9 8l-1 2-4 1 9 9 1-4 1-1m-6 1-5 5',
+    checkChat: 'M21 12a9 9 0 0 1-12 8.5l-6 1 1.5-5A9 9 0 1 1 21 12Zm-13 0 2.5 2.5 5-5',
+    sticker: 'M20.5 13.5V8A4.5 4.5 0 0 0 16 3.5H8A4.5 4.5 0 0 0 3.5 8v8A4.5 4.5 0 0 0 8 20.5h5.5l7-7Zm-7 7V17a3.5 3.5 0 0 1 3.5-3.5h3.5M8 9h.1m5 0h.1M8 13q1 1.5 3 1.5',
 };
 
 const namespace = 'http://www.w3.org/2000/svg';
@@ -132,37 +150,33 @@ export function svg(tag, attrs) {
     return node;
 }
 
-const afterglowIcons = {
-    "conversations": "bubble",
-    "feather": "feed",
-    "atlas": "map",
-    "people": "users",
-    "shop": "bag",
-    "gear": "settings",
-    "userplus": "userplus",
-    "chevronForward": "right",
-    "at": "at",
-    "camera": "camera",
-    "person": "person",
-    "bolt": "bolt",
-    "bell": "bell",
-    "search": "search",
-    "edit": "edit",
-    "refresh": "refresh",
-    "shareTweet": "share"
-};
-
+const iconAliases = { person:'user',userplus:'userPlus',lock:'lockRound',phone:'mobile' };
 export function icon(name, size = 21) {
-    const image = svg('svg', { width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': 'true' });
-    image.dataset.symbol = name;
-    if (afterglowIcons[name]) {
-        image.append(svg('use',{ href:'afterglow-icons.svg#ag-'+afterglowIcons[name] }));
-        return image;
-    }
-    image.append(svg('path', { d: paths[name], fill: 'none', stroke: 'currentColor', 'stroke-width': name==='more' ? 3.5 : 1.8,
-        'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    const symbol = iconAliases[name] ?? name;
+    const image = svg('svg',{ width:size,height:size,viewBox:'0 0 24 24','aria-hidden':'true',
+        focusable:'false','data-symbol':name });
+    image.append(svg('path',{ d:paths[symbol],fill:'none',stroke:'currentColor',
+        'stroke-width':symbol==='more' ? 3.4 : 1.8,'stroke-linecap':'round','stroke-linejoin':'round' }));
     return image;
 }
+
+const accent = {
+    people:'sky',userPlus:'sky',userplus:'sky',at:'sky',chats:'sky',share:'sky',link:'sky',broadcast:'sky',
+    shield:'mint',checkChat:'mint',lock:'mint',devices:'mint',chart:'mint',globe:'mint',tick:'mint',
+    bell:'gold',timer:'gold',history:'gold',pin:'gold',unpin:'gold',crown:'gold',calendar:'gold',
+    music:'rose',heart:'rose',photo:'rose',palette:'rose',
+};
+
+export function optionRow(label,symbol,action,{value='',danger=false,next=false}={}) {
+    return el('button',{ type:'button',class:'setting-row option-row'+(danger ? ' danger' : ''),
+        'data-setting-key':label,'data-accent':danger ? 'danger' : accent[symbol] ?? 'violet',onclick:action },
+        el('span',{ class:'setting-symbol' },icon(symbol,20)),
+        el('span',{ class:'setting-label' },t(label)),
+        value!=='' && value!=null ? el('bdi',{ class:'setting-value',dir:'auto' },value) : null,
+        next ? el('span',{ class:'setting-chevron','aria-hidden':'true' },icon('chevronForward',16)) : null);
+}
+
+export const optionGroup = (...rows) => el('div',{ class:'setting-group option-group' },...rows);
 
 export function button(text, onClick, options = {}) {
     return el('button', { type: 'button', class: options.class ?? 'button', onclick: onClick,

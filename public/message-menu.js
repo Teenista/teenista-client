@@ -1,20 +1,3 @@
-import { icon,svg } from './ui.js?v=33';
-
-const paths = {
-    copy: 'M8 3H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2m4-8h6l4 4v6a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zm5 0v5h5',
-    forward: 'M14 4v5c-6 0-9 3-10 9 2.5-2.8 5-4 10-4v5l7-7.5Z',
-    select: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-13 .1 2.7 2.7L16 9.5',
-    report: 'M5 21V4m0 1c5-4 8 4 14 0v10c-6 4-9-4-14 0',
-};
-
-export function messageMenuIcon(name) {
-    if (!paths[name]) return icon(name,19);
-    const glyph = svg('svg',{ width:19,height:19,viewBox:'0 0 24 24','aria-hidden':'true' });
-    glyph.append(svg('path',{ d:paths[name],fill:'none',stroke:'currentColor',
-        'stroke-width':1.65,'stroke-linecap':'round','stroke-linejoin':'round' }));
-    return glyph;
-}
-
 let drag;
 
 const matchingTouch = event => drag?.contact.touchId != null &&

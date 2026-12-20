@@ -8,6 +8,15 @@ yourStory|Your story|استوری شما
 newFriendRequest|New friend request|درخواست دوستی جدید
 mapYou|You|شما
 searchSettings|Search settings|جست‌وجوی تنظیمات
+sessionHeading|Session|نشست
+ownerRole|Owner|مالک
+restrictedRole|Restricted|محدود
+memberRole|Member|عضو
+inviteCopied|Invite link copied|لینک دعوت کپی شد
+loadMembers|Show more members|نمایش اعضای بیشتر
+allMembers|All members|همهٔ اعضا
+memberSearchEmpty|No matching members|عضوی پیدا نشد
+slowHint|Minimum time between messages for each member. Set to 0 to turn off.|حداقل فاصله بین پیام‌های هر عضو را مشخص کنید. برای غیرفعال کردن، صفر بگذارید.
 preferencesHeading|Preferences|تنظیمات برنامه
 securityHeading|Security and privacy|امنیت و حریم خصوصی
 moreHeading|More|بیشتر
@@ -106,6 +115,15 @@ channelLinked|Linked|متصل
 channelReactions|Reactions|واکنش‌ها
 channelPublishAt|Publish at|زمان انتشار
 channelShare|Share channel|اشتراک‌گذاری کانال
+channelSharePost|Share post|اشتراک‌گذاری پست
+eventPromoted|Admin appointed|مدیر جدید منصوب شد
+eventDemoted|Admin role removed|نقش مدیریت برداشته شد
+eventRestricted|Member restricted|عضو محدود شد
+eventRestored|Restrictions lifted|محدودیت عضو برداشته شد
+eventRemoved|Member removed|عضو حذف شد
+eventLeft|Member left|عضو خارج شد
+eventPostRemoved|Post deleted|پست حذف شد
+confirmRevoke|This link will stop working.|با لغو لینک، دیگر کسی نمی‌تواند با آن عضو شود.
 verifiedChannel|Verified channel|کانال تأییدشده
 channelSubscribe|Subscribe|عضویت
 channelJoined|Subscriber joined|عضو جدید
