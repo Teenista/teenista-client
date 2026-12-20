@@ -72,7 +72,7 @@ export function createMusic({ dialog,present,account,notify,forward }) {
     let miniId;
     function paintGlobalMini() {
         const visible = Boolean(active && account() && !dialog.open);
-        globalMini.hidden = !visible;
+        if (globalMini.hidden===visible) globalMini.hidden = !visible;
         globalMini.parentElement?.classList.toggle('has-global-music',visible);
         if (!visible) return;
         if (miniId!==active.id) { miniId=active.id;miniTitle.replaceChildren(coverImage(),displayInfo(active)); }
@@ -80,8 +80,14 @@ export function createMusic({ dialog,present,account,notify,forward }) {
         paintToggle(miniToggle,Boolean(objectUrl && !audio.paused));
         miniProgress.value = Number.isFinite(audio.duration) && audio.duration>0 ? audio.currentTime/audio.duration : 0;
     }
-    function mountMini(shell) {
-        if (globalMini.parentElement!==shell) shell.append(globalMini);
+    function mountMini(shell,atRoot=false) {
+        const header = atRoot ? null : shell.querySelector('.conversation-head');
+        const host = header?.parentElement ?? shell;
+        if (globalMini.parentElement!==host) {
+            globalMini.parentElement?.classList.remove('has-global-music');
+            if (header) header.after(globalMini);
+            else host.append(globalMini);
+        }
         paintGlobalMini();
     }
     new MutationObserver(paintGlobalMini).observe(dialog,{ attributes:true,attributeFilter:['open'] });

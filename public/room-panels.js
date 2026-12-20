@@ -1,5 +1,5 @@
 import { t,lang,errorText } from './i18n.js?v=50';
-import { avatar,button,el,field,icon,searchInput,filePicker } from './ui.js?v=50';
+import { channelTitle,messageText,avatar,button,el,field,icon,searchInput,filePicker } from './ui.js?v=50';
 import { base64,uniqueId } from './crypto.js';
 import { musicFile } from './music.js?v=33';
 import { captureVoice } from './voice.js?v=33';
@@ -52,7 +52,7 @@ function jpegFile(file,maxSide,maxBytes) {
     });
 }
 
-export function createRoomPanels({ api,present,form,row,notify,handle,close,ask,account,rooms,openRoom,refreshRooms,playTrack,cropPhoto,mountChannel,offline,offlineFeed,rememberFeed,reconnect }) {
+export function createRoomPanels({ api,openHandle,present,form,row,notify,handle,close,ask,account,rooms,openRoom,refreshRooms,playTrack,cropPhoto,mountChannel,offline,offlineFeed,rememberFeed,reconnect }) {
     let panelRevision = 0;
     const channelDrafts = new Map();
     const run = work => async event => {
@@ -168,9 +168,13 @@ export function createRoomPanels({ api,present,form,row,notify,handle,close,ask,
             field(t('bio'),'about',{ value:room.about,maxlength:300,required:false }),check('channelPublicOption','public',room.is_public===undefined || Boolean(Number(room.is_public))));
         const editor = form([picture.root,...fields],t('save'),async values => {
             delete values.photo;
-            if (channel) values.public = Boolean(values.public);
+            if (channel) values.public = Number(room.verified) ? Boolean(Number(room.is_public)) : Boolean(values.public);
             await save({ ...values,photo });
         });
+        if (channel && Number(room.verified)) {
+            editor.elements.handle.readOnly = true;
+            editor.elements.public.disabled = true;
+        }
         picker.addEventListener('change',() => {
             const file = picker.files[0];
             if (!file) return;
@@ -203,17 +207,17 @@ export function createRoomPanels({ api,present,form,row,notify,handle,close,ask,
                 if (revision!==searchRevision || !page.isConnected) return;
                 list.replaceChildren(...(answer.channels.length ? answer.channels.map(channel =>
                     el('button',{ class:'channel-list-row',type:'button',onclick:run(() => channelPanel(channel.id)) },
-                        identity(portrait(channel,true),channel.name,'@'+channel.handle),icon('down'))) : [empty()]));
+                        identity(portrait(channel,true),channelTitle(channel),'@'+channel.handle),icon('down'))) : [empty()]));
             } catch (error) { if (page.isConnected) list.textContent = errorText(error); }
         }
         await update();
     }
 
-    async function channelPanel(id,page='feed',resume=null) {
+    async function channelPanel(id,page='feed',resume=null,resolved=null) {
         const revision = ++panelRevision;
         const saved = offline();
         if (saved && page!=='feed') throw new Error('offlineReadOnly');
-        const data = saved ? await offlineFeed(id) : await api('channel',undefined,{ id,
+        const data = saved ? await offlineFeed(id) : resolved ?? await api('channel',undefined,{ id,
             ...(page==='scheduled' ? { scheduled:1 } : {}),
             ...(page==='feed' && resume?.post ? { before:Number(resume.post)+1 } : {}) });
         if (!data) throw new Error('offlineEmpty');
@@ -280,7 +284,7 @@ export function createRoomPanels({ api,present,form,row,notify,handle,close,ask,
                         if (await ask(t('channelPostRemoved'),post.body || channel.name,t('delete'))) await change('channelPostRemoved',{ post:post.seq });
                     })) : null,
                     button(t('channelShare'),run(() => share(post)),{ icon:'share' })) :
-                    el('div',{ class:'stack' },identity(portrait(channel,true),channel.name,'@'+channel.handle),
+                    el('div',{ class:'stack' },identity(portrait(channel,true),channelTitle(channel),'@'+channel.handle),
                         channel.about ? el('p',{ dir:'auto',class:'muted' },channel.about) : null,
                         admin ? button(t('channelSettings'),open('settings'),{ icon:'settings' }) : null,
                         channel.subscriber && channel.owner!==account() ? button(t('channelLeft'),run(async () => {
@@ -339,7 +343,7 @@ export function createRoomPanels({ api,present,form,row,notify,handle,close,ask,
             const channelIdentity = el('button',{ type:'button',class:'chat-person',
                 onclick:saved ? null : admin ? open('settings') : () => menu(),disabled:saved },
                 portrait(channel,true),el('span',{ class:'truncate' },
-                    el('strong',{ class:'chat-identity truncate',dir:'auto' },channel.name),
+                    el('strong',{ class:'chat-identity truncate',dir:'auto' },channelTitle(channel)),
                     el('small',{ class:'muted fine' },channel.subscribers==null ? '@'+channel.handle : subtitle)));
             const memberFooter = () => el('footer',{ class:'composer-dock channel-reader-dock' },
                 el('div',{ class:'channel-reader-tools' },
@@ -377,7 +381,7 @@ export function createRoomPanels({ api,present,form,row,notify,handle,close,ask,
             admins:'roomAdministrators',links:'roomInvites',insights:'viewInsights',edit:'edit'})[page];
         let content;
         if (page==='settings') content = el('div',{ class:'room-panel-content' },
-            el('section',{ class:'room-manage-card' },identity(portrait(channel,true),channel.name,t(Number(channel.is_public) ? 'publicChannel' : 'privateChannel')+' · @'+channel.handle),
+            el('section',{ class:'room-manage-card' },identity(portrait(channel,true),channelTitle(channel),t(Number(channel.is_public) ? 'publicChannel' : 'privateChannel')+' · @'+channel.handle),
                 stats([['channelSubscribers',channel.subscribers],['channelAvgViews',data.stats.views],['netGrowth',data.stats.growth]])),
             Number(channel.handleConflict) ? el('p',{ class:'muted fine' },t('channelHandleConflict')) : null,
             el('div',{ class:'room-insight-line' },el('span',{ class:'muted' },t('growthWeek')),button(t('viewInsights'),open('insights'),{ class:'text-button' })),
@@ -518,21 +522,6 @@ export function createRoomPanels({ api,present,form,row,notify,handle,close,ask,
         });
     }
 
-    function channelBody(value,hashtag) {
-        const parts = [];
-        const tokens = /https?:\/\/[^\s<>]+|#[\p{L}\p{N}_]+/gu;
-        let start = 0;
-        for (const match of value.matchAll(tokens)) {
-            const [token] = match;
-            parts.push(value.slice(start,match.index));
-            if (token.startsWith('#')) parts.push(el('button',{ type:'button',class:'channel-tag',onclick:() => hashtag(token) },token));
-            else parts.push(el('a',{ href:token,dir:'ltr',target:'_blank',rel:'noopener noreferrer' },token));
-            start = match.index+token.length;
-        }
-        parts.push(value.slice(start));
-        return el('p',{ dir:'auto' },parts);
-    }
-
     function channelPost(channel,post,menu,comments,react,share,hashtag,saved=false) {
         const asset = type => route('channelAsset',{ id:channel.id,type,post:post.seq });
         const title = post.title || t('profileMusic');
@@ -560,10 +549,10 @@ export function createRoomPanels({ api,present,form,row,notify,handle,close,ask,
                 'aria-expanded':'false',onclick:({currentTarget:target}) => {
                     target.setAttribute('aria-expanded',String(target.getAttribute('aria-expanded')!=='true'));
                 } },el('img',{ class:'channel-post-image',src:asset('image'),alt:'',loading:'lazy' })) : null,
-            el('div',{ class:'channel-post-body bubble' },el('div',{ class:'channel-post-title' },el('strong',{},channel.name),
+            el('div',{ class:'channel-post-body bubble' },el('div',{ class:'channel-post-title' },el('strong',{},channelTitle(channel)),
                 saved ? null : button(t('more'),menu,{ icon:'more',iconOnly:true,class:'icon-button' })),
                 saved && (Number(post.photo) || Number(post.audio)) ? el('small',{ class:'muted' },t('offlineMediaMissing')) : null,
-                post.body ? channelBody(post.body,hashtag) : null,music,
+                post.body ? el('p',{ dir:'auto' },messageText(post.body,openHandle,hashtag)) : null,music,
                 el('div',{ class:'channel-post-meta' },reactions,
                     el('span',{ class:'muted','aria-label':t('channelViews') },number(post.views),icon('eye',15)),
                     post.published ? el('time',{ class:'muted' },new Intl.DateTimeFormat(lang(),{timeStyle:'short'}).format(new Date(Number(post.published)*1000))) : null),
@@ -580,7 +569,7 @@ export function createRoomPanels({ api,present,form,row,notify,handle,close,ask,
         present(t('channelComments'),el('div',{ class:'stack' },
             discussion ? button(t('channelDiscussion'),() => { close(); openRoom(discussion.id); },{ icon:'chats' }) : null,
             comments.map(item =>
-            el('div',{ class:'room-timeline-row' },el('strong',{ dir:'auto' },labelOf(item)),el('p',{ dir:'auto' },item.body))),
+            el('div',{ class:'room-timeline-row' },el('strong',{ dir:'auto' },labelOf(item)),el('p',{ dir:'auto' },messageText(item.body,openHandle)))),
             channel.subscriber ? form([field(t('channelComments'),'body',{ maxlength:500,dir:'auto' })],t('send'),async values => {
                 await api('channelChange',{ channel:id,action:'channelComment',post:post.seq,body:values.body });
                 await openComments(id,post,channel,back);

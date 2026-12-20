@@ -1,12 +1,12 @@
 {
   "name": "teenista-client",
-  "version": "61.0.0",
+  "version": "62.0.0",
   "private": true,
   "license": "GPL-3.0-only",
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {
-    "build": "node ops/build-pwa-release.mjs 61",
+    "build": "node ops/build-pwa-release.mjs 62",
     "dev": "npm run build && node tools/dev-server.mjs",
     "dev:pwa": "npm run build && node tools/dev-server.mjs --pwa"
   }

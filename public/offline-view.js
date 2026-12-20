@@ -1,5 +1,5 @@
 import { t,lang,errorText } from './i18n.js?v=55';
-import { avatar,button,el,icon } from './ui.js?v=50';
+import { messageText,avatar,button,el,icon } from './ui.js?v=50';
 import { decrypt,localRead } from './crypto.js';
 import { loadMedia } from './media-transfer.js?v=48';
 import { readOfflineMessages } from './offline-store.js?v=50';
@@ -8,7 +8,7 @@ import { stickerVisual } from './sticker-packs.js?v=55';
 const clock = () => new Intl.DateTimeFormat(lang(),{ hour:'2-digit',minute:'2-digit' });
 const displayName = item => [item.first,item.last].filter(Boolean).join(' ') || item.username || t('chats');
 
-export async function renderOfflineThread(stage,room,snapshot,back,refresh) {
+export async function renderOfflineThread(stage,room,snapshot,back,refresh,openHandle,mountMusic) {
     const session = snapshot?.session;
     const pair = session && await localRead('identity:'+session.owner).catch(() => null);
     if (!stage.isConnected || stage.dataset.offlineRoom!==room.id) return;
@@ -23,6 +23,7 @@ export async function renderOfflineThread(stage,room,snapshot,back,refresh) {
         button(t('retry'),refresh,{ icon:'refresh',iconOnly:true,class:'icon-button' })),
         scroller,el('footer',{ class:'composer-dock offline-thread-notice' },
             el('span',{ class:'muted fine' },t('offlineReadOnly'))));
+    mountMusic();
     const active = () => scroller.isConnected && stage.dataset.offlineRoom===room.id;
     const dateFormat = clock();
     const calendar = new Intl.DateTimeFormat(lang(),{ dateStyle:'medium' });
@@ -38,7 +39,7 @@ export async function renderOfflineThread(stage,room,snapshot,back,refresh) {
             const { header,data } = payload;
             let body;
             if (header.type==='text' && typeof header.text==='string') {
-                body = el('p',{ dir:'auto' },header.text);
+                body = el('p',{ dir:'auto' },messageText(header.text,openHandle));
             } else if (header.type==='file') {
                 const name = typeof header.name==='string' ? header.name.slice(0,200) : t('attachment');
                 const mime = typeof header.mime==='string' ? header.mime : 'application/octet-stream';

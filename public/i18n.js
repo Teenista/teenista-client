@@ -106,6 +106,7 @@ channelLinked|Linked|متصل
 channelReactions|Reactions|واکنش‌ها
 channelPublishAt|Publish at|زمان انتشار
 channelShare|Share channel|اشتراک‌گذاری کانال
+verifiedChannel|Verified channel|کانال تأییدشده
 channelSubscribe|Subscribe|عضویت
 channelJoined|Subscriber joined|عضو جدید
 channelLeft|Unsubscribe|لغو عضویت

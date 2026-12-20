@@ -85,8 +85,7 @@ export async function mountEmojiPicker(rail,grid,search,{ insert,account,offer }
 
             function updateOffer() {
                 const active = emojiAppearance();
-                title.textContent = t(active==='font' ? 'emojiFontActive' : active==='noto' ? 'emojiPackActive' :
-                    saved ? 'emojiAppearance' : 'emojiPackPrompt');
+                title.textContent = t('emojiAppearance');
                 later.hidden = active!=='native' || saved;
                 download.hidden = active==='noto';
                 download.textContent = t(saved ? 'emojiUseNoto' : 'emojiPackDownload');
@@ -98,7 +97,8 @@ export async function mountEmojiPicker(rail,grid,search,{ insert,account,offer }
                 file.value = '';
                 if (selected) perform(() => useEmojiFont(selected),'emojiFontError');
             });
-            offer.replaceChildren(el('div',{},title,progress),el('div',{ class:'emoji-pack-actions' },...actions),file);
+            offer.replaceChildren(el('details',{},el('summary',{},title,progress),
+                el('div',{ class:'emoji-pack-actions' },...actions),file));
             updateOffer();
             offer.hidden = false;
         }
@@ -147,7 +147,14 @@ export async function mountEmojiPicker(rail,grid,search,{ insert,account,offer }
             appendPage();
         }
 
-        search.addEventListener('input',paint);
+        let searchFrame;
+        search.addEventListener('input',() => {
+            if (searchFrame) return;
+            searchFrame = requestAnimationFrame(() => {
+                searchFrame = undefined;
+                if (grid.isConnected) paint();
+            });
+        });
         paint();
         offerArtwork();
     } catch (error) { if (grid.isConnected) grid.replaceChildren(status(errorText(error))); }

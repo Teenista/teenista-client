@@ -18,6 +18,35 @@ export function el(tag, attrs = {}, ...children) {
     return element;
 }
 
+export function channelTitle(channel) {
+    if (!Number(channel.verified)) return channel.name;
+    const label = t('verifiedChannel');
+    return el('span',{ class:'verified-channel' },el('bdi',{ class:'truncate' },channel.name),
+        el('span',{ class:'verified-mark',role:'img','aria-label':label,title:label },icon('tick',14)));
+}
+
+// Keep message data in text nodes. Only resolve a handle after an explicit tap.
+export function messageText(value,openHandle,hashtag) {
+    if (!hashtag && !value.includes('@')) return [value];
+    const parts = [];
+    let start = 0;
+    for (const match of value.matchAll(/https?:\/\/[^\s<>]+|#[\p{L}\p{N}_]+|@[a-z0-9_]{3,24}(?![a-z0-9_])/giu)) {
+        const [token] = match;
+        let link;
+        if (token.startsWith('@')) {
+            if (match.index && /[\p{L}\p{N}_@./+\-]/u.test(value[match.index-1])) continue;
+            link = el('button',{ type:'button',class:'message-handle',dir:'ltr',
+                onclick:event => openHandle(token,event.currentTarget) },token);
+        } else if (!hashtag) continue;
+        else if (token.startsWith('#')) link = el('button',{ type:'button',class:'channel-tag',onclick:() => hashtag(token) },token);
+        else link = el('a',{ href:token,dir:'ltr',target:'_blank',rel:'noopener noreferrer' },token);
+        parts.push(value.slice(start,match.index),link);
+        start = match.index+token.length;
+    }
+    parts.push(value.slice(start));
+    return parts;
+}
+
 const paths = {
     conversations: 'M6 4h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7l-4 3V7a3 3 0 0 1 3-3ZM9 16v.5a2 2 0 0 0 2 2h6l4 3V11a2 2 0 0 0-2-2',
     feather: 'm3 21 12-12M6 18v-6a4 4 0 0 1 1-3l5-5a5.65 5.65 0 1 1 8 8l-5 5a4 4 0 0 1-3 1H6Zm4-4h8',

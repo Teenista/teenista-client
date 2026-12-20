@@ -1,5 +1,5 @@
 import { t, lang, setLanguage, errorText } from './i18n.js?v=59';
-import { el, icon, avatar, button, field, filePicker, searchInput, svg, buildMap, paintResidents, cityMapAsset } from './ui.js?v=59';
+import { channelTitle, messageText, el, icon, avatar, button, field, filePicker, searchInput, svg, buildMap, paintResidents, cityMapAsset } from './ui.js?v=59';
 import { identity, fingerprint, verifyDevices, uniqueId, encrypt, decrypt, localRead, localWrite, resetIdentity, base64, bytes } from './crypto.js?v=58';
 import { makeGif } from './gif.js';
 import { makeAvatarEditor } from './avatar-editor.js?v=33';
@@ -31,7 +31,7 @@ const dialog = document.querySelector('#dialog');
 const toast = document.querySelector('#toast');
 const stickerPanel = createStickerPanel({ api,present:showDialog,handle,account:() => status.boot?.user?.id });
 const music = createMusic({ dialog,present:showDialog,account:() => status.boot?.user?.id,notify:showToast,forward:forwardTrack });
-const roomPanels = createRoomPanels({ api,present:showDialog,form,row:settingRow,notify:showToast,handle,close:closeDialog,ask,
+const roomPanels = createRoomPanels({ api,openHandle,present:showDialog,form,row:settingRow,notify:showToast,handle,close:closeDialog,ask,
     account:() => status.boot?.user?.id,rooms:() => status.rooms,openRoom,refreshRooms:syncRooms,
     mountChannel,offline:() => offlineMode,offlineFeed,rememberFeed:rememberChannelFeed,reconnect:init,
     playTrack:(track,back) => music.showPlayer(track,{ tracks:()=>[track],back,single:true }),cropPhoto:cropRoomPhoto });
@@ -71,7 +71,7 @@ let handledRoomLink = false;
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const time = () => Math.floor(Date.now() / 1000);
-const appVersion = 61;
+const appVersion = 62;
 let sessionEpoch = 0, sessionCheck, identityRetryAt = 0;
 let offlineMode = false, offlineRun = 0, offlineRoomList, offlineChannelList, offlineSnapshot, channelSurface;
 const offlineSync = createOfflineSync(api,(owner,device) =>
@@ -90,6 +90,9 @@ let serverChatGeneration;
 let smsRetry;
 let chatRequests;
 const maxChatWindow = 120;
+// Only geometry and IDs live across visits. Recheck message access and edits on every open.
+const readingPositions = new Map();
+let restorePosition;
 let historyGap = false, historyRevision = 0, historyPagePending = false;
 let bodyQueue = { active:0,waiting:[] };
 let refreshTyping;
@@ -139,6 +142,7 @@ try {
         if (navigationPending) { navigationPending=false;scheduleNavigation();return; }
         const depth = event.state.teenistaDepth ?? 0;
         if (dialog.open && navigationDepth()>depth) closeDialog();
+        if (depth===0 && !dialog.open && dismissChatTray()) return scheduleNavigation();
         if (depth===0 && (status.room || channelSurface)) openRoom(null);
         scheduleNavigation();
     });
@@ -340,6 +344,8 @@ function clearSession() {
     status.move = false;
     status.roomFilter = 'allChats';
     messageCache.clear();
+    readingPositions.clear();
+    restorePosition = undefined;
     messageClock = undefined;
     replyDrafts.clear();
     textDrafts.clear();
@@ -890,6 +896,7 @@ function go(tab, fromNav = false) {
     status.tab = tab;
     status.move = false;
     if (tab !== 'chats') {
+        rememberReadingPosition();
         channelSurface = undefined;
         roomPanels.cancelChannel();
         chatRequests?.abort();
@@ -1506,9 +1513,37 @@ function person(profile, large = false, presence = false) {
                 presence ? seenLabel(profile.lastSeen,profile.online) || '@'+profile.username : '@'+profile.username)));
 }
 
-async function openProfile(id, plot = null, expanded = false) {
+let handleRequest;
+async function openHandle(handleText,control) {
+    if (control.getAttribute('aria-busy')==='true') return;
+    if (offlineMode) {
+        const saved = status.channels.find(channel => Number(channel.is_public) &&
+            channel.handle.toLowerCase()===handleText.slice(1).toLowerCase());
+        if (saved) return roomPanels.channelPanel(saved.id).catch(handle);
+        return showToast(t('offlineReadOnly'));
+    }
+    handleRequest?.abort();
+    const request = handleRequest = new AbortController();
+    const epoch = sessionEpoch;
+    const current = () => control.isConnected && !request.signal.aborted && epoch===sessionEpoch &&
+        (dialog.open ? dialog.contains(control) : !dialog.contains(control));
+    control.setAttribute('aria-busy','true');
+    try {
+        const { type,data } = await api('resolveHandle',undefined,{ handle:handleText },{ signal:request.signal });
+        if (!current()) return;
+        if (type==='channel') await roomPanels.channelPanel(data.channel.id,'feed',null,data);
+        else await openProfile(data.id,null,false,data);
+    } catch (error) {
+        if (current()) handle(error);
+    } finally {
+        control.removeAttribute('aria-busy');
+        if (request===handleRequest) handleRequest = undefined;
+    }
+}
+
+async function openProfile(id, plot = null, expanded = false, resolved = null) {
     const user = status.boot.user;
-    const profile = id === user.id ? user : await api('profile',undefined,{ id });
+    const profile = id === user.id ? user : resolved ?? await api('profile',undefined,{ id });
     const actions = [];
     if (profile.id !== user.id) {
         if (profile.relation === 'accepted') {
@@ -1725,7 +1760,7 @@ async function openDiscoverySettings() {
     showDialog(t('discoverySettings'),form(fields,t('save'),async data => {
         await api('discoverySettings',{ intent:data.intent || null,
             questions:[data.question0,data.question1,data.question2].map(value=>value ?? '') });
-        applyBoot(await api('boot'));
+        applyBoot(await api('boot',undefined,{ refresh:1 }));
         closeDialog();
         showToast(t('saved'));
         if (status.tab === 'profile') render();
@@ -2303,7 +2338,7 @@ async function openSecurity() {
                     { value:scope,selected:data.scope === scope },t(scope)))))],t('save'),async values => {
             await api('privacy',{ hidePresence:values.hidePresence === 'on',
                 acceptRequests:values.acceptRequests === 'on',scope:values.scope });
-            applyBoot(await api('boot'));
+            applyBoot(await api('boot',undefined,{ refresh:1 }));
             showToast(t('saved'));
         }),
         el('div',{ class:'setting-group' },
@@ -2815,7 +2850,51 @@ function openAvatar() {
     showDialog(t('profilePhoto'),controls,'sheet avatar-chooser');
 }
 
-function openRoom(id) {
+function rememberReadingPosition() {
+    const scroll = document.querySelector('#message-scroll');
+    const list = document.querySelector('#messages');
+    if (!status.room || offlineMode || !scroll?.clientHeight || list?.getAttribute('aria-busy')!=='false') return;
+    const top = scroll.getBoundingClientRect().top;
+    const heights = new Map();
+    const atEnd = !historyGap && scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<48;
+    let anchor;
+    for (const node of list.querySelectorAll('.message[data-entry]')) {
+        const rect = node.getBoundingClientRect();
+        heights.set(node.dataset.entry,rect.height);
+        if (!atEnd && !anchor && rect.bottom>top) {
+            anchor = { id:node.dataset.entry,seq:messageCache.get(node.dataset.entry).item.seq,offset:rect.top-top };
+        }
+    }
+    readingPositions.delete(status.room);
+    readingPositions.set(status.room,{ anchor,heights,width:scroll.clientWidth });
+    if (readingPositions.size>12) readingPositions.delete(readingPositions.keys().next().value);
+}
+
+// Preserve the sidebar DOM, its scroll position, stories and search when only the thread changes.
+function switchConversation() {
+    const main = document.querySelector('#main.chat-main');
+    if (!main || !main.querySelector('#chat-stage')) return render();
+    closeRoomSwipe?.();
+    const opened = Boolean(status.room || channelSurface);
+    main.classList.toggle('has-room',opened);
+    main.parentElement.classList.toggle('chat-list-shell',!opened);
+    if (!opened) {
+        main.classList.remove('chat-visual-viewport','chat-keyboard-open');
+        main.style.removeProperty('--chat-viewport-height');
+        main.style.removeProperty('--chat-viewport-top');
+        music.mountMini(main.parentElement,true);
+    }
+    updateRooms();
+    updateStage();
+    if (opened) updateChatViewport();
+    else document.querySelector('#rooms').scrollTop = roomsScroll;
+    updateAppViewport();
+    scheduleNavigation();
+    if (!offlineMode) syncRooms().catch(handle);
+}
+
+function openRoom(id,remember=true) {
+    if (remember) rememberReadingPosition();
     const leavingChannel = Boolean(channelSurface);
     channelSurface = undefined;
     roomPanels.cancelChannel();
@@ -2833,8 +2912,11 @@ function openRoom(id) {
     messageCache.clear();
     chatGeneration++;
     updateVisit();
-    render();
-    if (changed) document.querySelector(id ? '#chat-stage' : '.chat-sidebar')?.classList.add('chat-enter');
+    switchConversation();
+    if (changed) {
+        document.querySelector(id ? '.chat-sidebar' : '#chat-stage')?.classList.remove('chat-enter');
+        document.querySelector(id ? '#chat-stage' : '.chat-sidebar')?.classList.add('chat-enter');
+    }
     if (!offlineMode && id && Number(status.rooms.find(room => room.id === id)?.marked)) {
         api('roomPreference',{ room:id,mode:'read' }).then(syncRooms).catch(handle);
     }
@@ -3109,7 +3191,7 @@ function updateRooms() {
     });
     for (const channel of channelRows) {
         const key = 'channel:'+channel.id;
-        const signature = JSON.stringify([channel.name,channel.handle,channel.revision,Boolean(channel.localAvatar),channelSurface?.id===channel.id,
+        const signature = JSON.stringify([channel.name,channel.handle,channel.verified,channel.revision,Boolean(channel.localAvatar),channelSurface?.id===channel.id,
             Number(channel.latest)>Number(channel.seen_post)]);
         const current = existing.get(key);
         if (current?.dataset.signature === signature) {
@@ -3121,7 +3203,7 @@ function updateRooms() {
             el('span',{ class:'avatar channel-default' },icon('broadcast',22));
         rows.push(el('button',{ type:'button',class:'room-row channel-room-row'+(channelSurface?.id===channel.id ? ' current' : ''),'data-chat-key':key,
             'data-signature':signature,onclick:() => roomPanels.channelPanel(channel.id).catch(handle) },
-            picture,el('span',{ class:'room-summary' },el('span',{class:'room-title'},el('strong',{ dir:'auto' },channel.name)),
+            picture,el('span',{ class:'room-summary' },el('span',{class:'room-title'},el('strong',{ dir:'auto' },channelTitle(channel))),
                 el('span',{ class:'room-detail' },el('span',{ class:'room-preview',dir:'ltr' },'@'+channel.handle),
                     Number(channel.latest)>Number(channel.seen_post) ? el('span',{ class:'unread' },'•') : null))));
     }
@@ -3305,7 +3387,10 @@ function attachRoomPress(item,row,start,end,current) {
 function roomMenuActions(room) {
     const apply = async (mode,value) => {
         await api('roomPreference',{ room:room.id,mode,value });
-        if (mode === 'delete' && status.room === room.id) openRoom(null);
+        if (mode === 'delete') {
+            readingPositions.delete(room.id);
+            if (status.room === room.id) openRoom(null,false);
+        }
         closeDialog();
         await syncRooms();
     };
@@ -3403,7 +3488,8 @@ async function syncRooms() {
         replyDrafts.clear();
         textOutbox.clear();
         textSends.clear();
-        openRoom(status.rooms.some(room => room.id === status.room) ? status.room : null);
+        readingPositions.clear();
+        openRoom(status.rooms.some(room => room.id === status.room) ? status.room : null,false);
         return;
     }
     const sender = status.boot.user.id;
@@ -3485,6 +3571,9 @@ function rememberChannelFeed(channel,data) {
 }
 
 function mountChannel(id,root) {
+    rememberReadingPosition();
+    messageCache.clear();
+    chatGeneration++;
     const previousList = document.querySelector('#rooms');
     if (previousList?.clientHeight) roomsScroll = previousList.scrollTop;
     const refresh = status.tab==='chats' && channelSurface?.id===id && previousList?.isConnected;
@@ -3498,17 +3587,20 @@ function mountChannel(id,root) {
     if (refresh) {
         updateStage();
         updateRooms();
-    } else render();
+    } else switchConversation();
 }
 
 function updateStage() {
     const stage = document.querySelector('#chat-stage');
     if (!stage) return;
+    restorePosition = undefined;
     if (channelSurface) {
+        stage.removeAttribute('data-selecting');
         stage.dataset.kind = 'channel';
         stage.dataset.chatTheme = 'default';
         delete stage.dataset.offlineRoom;
         stage.replaceChildren(channelSurface.root);
+        music.mountMini(stage);
         const scroll = stage.querySelector('.message-scroll');
         if (scroll) bindKeyboardDismiss(stage,scroll);
         if (document.activeElement?.matches('textarea')) updateChatViewport();
@@ -3528,7 +3620,7 @@ function updateStage() {
     applyChatTheme(stage,room?.theme);
     if (offlineMode && room) {
         stage.dataset.offlineRoom = room.id;
-        renderOfflineThread(stage,room,offlineSnapshot,()=>openRoom(null),init).catch(handle);
+        renderOfflineThread(stage,room,offlineSnapshot,()=>openRoom(null),init,openHandle,() => music.mountMini(stage)).catch(handle);
         return;
     }
     delete stage.dataset.offlineRoom;
@@ -3557,6 +3649,9 @@ function updateStage() {
         button(t('searchMessages'),() => openChatSearch(room),{ class:'icon-button',icon:'search',iconOnly:true }),
         button(t('more'),() => openConversationTools(room),{ class:'icon-button chat-theme-trigger',icon:'more',iconOnly:true }));
     paintPresence(header,room);
+    const savedPosition = readingPositions.get(room.id);
+    restorePosition = savedPosition?.anchor;
+    allowScroll = !restorePosition;
     const messages = el('div',{ class:'message-scroll',id:'message-scroll',role:'log','aria-live':'off' });
     const loadMore = button(t('loadOlder'),() => pageChatHistory(loadMore,true),{ class:'text-button' });
     const loadNewer = button(t('loadNewer'),() => pageChatHistory(loadNewer,false),{ class:'text-button' });
@@ -3571,8 +3666,13 @@ function updateStage() {
         { class:'icon-button to-latest',icon:'down',iconOnly:true });
     latest.hidden = true;
     messages.append(older,list,newer,loading);
+    const releaseAnchor = () => { if (messages.isConnected) restorePosition = undefined; };
+    for (const type of ['pointerdown','touchstart','wheel','keydown']) {
+        messages.addEventListener(type,releaseAnchor,{ passive:true });
+    }
     messages.addEventListener('scroll', () => {
-        allowScroll = !historyGap && messages.scrollHeight - messages.clientHeight - messages.scrollTop < 110;
+        if (!messages.isConnected) return;
+        allowScroll = !historyGap && !restorePosition && messages.scrollHeight - messages.clientHeight - messages.scrollTop < 48;
         latest.hidden = allowScroll;
     });
     const closed = Boolean(Number(room.closed));
@@ -3592,6 +3692,18 @@ function updateStage() {
     selectionActions);
     for (const entry of textOutbox.values()) {
         if (entry.room === room.id) list.append(outboxMessage(entry));
+    }
+    music.mountMini(stage);
+    if (typeof ResizeObserver==='function') {
+        // React to late images, decryption, keyboard changes and the player without repeated synchronous layouts.
+        const observer = new ResizeObserver(() => {
+            if (messages.isConnected && !historyPagePending && list.getAttribute('aria-busy')==='false') {
+                alignReadingPosition(messages);
+            }
+        });
+        observer.observe(list);
+        observer.observe(messages);
+        chatRequests.signal.addEventListener('abort',() => observer.disconnect(),{ once:true });
     }
     bindKeyboardDismiss(stage,messages);
     watchTyping(room,header.querySelector('#room-presence'),chatRequests.signal);
@@ -3665,9 +3777,21 @@ function watchTyping(room,presence,signal) {
     update();
 }
 
+function dismissChatTray() {
+    const close = document.querySelector('#chat-stage .chat-media-tray:not([hidden]) .dialog-close');
+    if (!close) return false;
+    close.click();
+    return true;
+}
+
+document.addEventListener('keydown',event => {
+    if (!dialog.open && event.key==='Escape' && dismissChatTray()) event.preventDefault();
+});
+
 function bindKeyboardDismiss(stage,scroll) {
     const dismiss = () => {
         const field = document.activeElement;
+        dismissChatTray();
         if (field?.matches('.composer textarea') && stage.contains(field)) field.blur();
     };
     let start;
@@ -3712,7 +3836,7 @@ function updateGroupPin(stage,room) {
     const pin = el('button',{ type:'button',class:'group-pin','data-message':room.pinned_message,onclick:() => {
         message.then(({item})=>viewSearchResult(room,item)).catch(handle);
     } },icon('pin'),el('span',{},el('strong',{},t('pinnedMessage')),text),icon('down',15));
-    stage.querySelector('.conversation-head')?.after(pin);
+    (stage.querySelector('.global-music-mini') ?? stage.querySelector('.conversation-head'))?.after(pin);
     message.then(({payload}) => { text.textContent = messageSummary(payload); }).catch(() => pin.remove());
 }
 
@@ -3800,15 +3924,19 @@ new MutationObserver(records => {
     }
 }).observe(document.body, { childList:true, subtree:true });
 
+let filterSource, wordPatterns;
 function filterWords(text, replacement) {
-    const words = status.boot.settings.badWords.split(/[\r\n]+/).map(word => word.trim()).filter(Boolean);
-    let output = text;
-    for (const word of words) {
-        const safe = [...word].map(character => '.+*?^$[](){}|\\'.includes(character) ? '\\' + character : character).join('');
-        output = output.replace(new RegExp('(^|[^\\p{L}\\p{N}])(' + safe + ')(?=$|[^\\p{L}\\p{N}])','giu'),
-            (_, prefix, match) => prefix + replacement(match));
+    const source = status.boot.settings.badWords ?? '';
+    if (!source) return text;
+    if (source!==filterSource) {
+        wordPatterns = source.split(/[\r\n]+/).map(word => word.trim()).filter(Boolean).map(word => {
+            const safe = word.replace(/[.*+?^{}$()|[\]\\]/g,'\\$&');
+            return new RegExp('(^|[^\\p{L}\\p{N}])(' + safe + ')(?=$|[^\\p{L}\\p{N}])','giu');
+        });
+        filterSource = source;
     }
-    return output;
+    for (const pattern of wordPatterns) text = text.replace(pattern,(_,prefix,match) => prefix+replacement(match));
+    return text;
 }
 
 async function roomKeys(room,approve = (entry,value) => ask(t('deviceKey'),t('newDevice'),t('trust'),
@@ -3857,7 +3985,7 @@ function outboxMessage(entry) {
         el('div',{ class:'bubble' },
             reply ? el('span',{ class:'reply-quote' },el('strong',{ dir:'auto' },entry.replyAuthor),
                 el('span',{ dir:'auto' },filterWords(reply.text,match => '•'.repeat(match.length)))) : null,
-            el('div',{ class:'message-content',dir:'auto' },entry.header.text),
+            el('div',{ class:'message-content',dir:'auto' },messageText(entry.header.text,openHandle)),
             el('div',{ class:'message-meta' },el('time',{},timeLabel),entry.stateNode)));
     paintOutboxState(entry);
     return entry.node;
@@ -3915,6 +4043,7 @@ function addOutgoingBubble(entry,origin) {
         entry.created/1000-Number(previous.dataset.messageTime) <= 120) node.classList.add('message-continues');
     list.append(node);
     if (historyGap) return;
+    restorePosition = undefined;
     allowScroll = true;
     scrollToEnd();
     if (!animate) return;
@@ -4329,7 +4458,7 @@ function chatFile(payload,format,name,kind,room,entry) {
         if (!blob?.size || thumb.hasAttribute('src')) return;
         thumb.addEventListener('load',() => {
             open.classList.remove('media-card-placeholder');
-            if (allowScroll && open.isConnected) scrollToEnd();
+            if (allowScroll && open.isConnected) queueChatScroll();
         },{once:true});
         thumb.addEventListener('error',() => { thumb.remove(); thumb.removeAttribute('src'); },{once:true});
         open.prepend(thumb);
@@ -4530,20 +4659,23 @@ function composer(room) {
     let typed = -Infinity;
     const voice = button(t('voice'),() => startVoice().catch(handle),
         { class:'icon-button voice-button',icon:'mic',iconOnly:true });
-    const resizeField = () => {
-        if (!input.isConnected) return;
+    let sizeFrame;
+    const autoSize = CSS.supports('field-sizing','content');
+    function resizeField() {
+        sizeFrame = undefined;
+        if (!input.isConnected || autoSize) return;
         const before = input.offsetHeight;
         input.style.height = 'auto';
         input.style.height = input.scrollHeight+'px';
-        if (before!==input.offsetHeight && allowScroll) scrollToEnd();
-    };
+        if (before!==input.offsetHeight && allowScroll) queueChatScroll();
+    }
     const camera = button(t('importMedia'),() => cameraPicker.click(),{ class:'icon-button composer-camera',icon:'camera',iconOnly:true });
     const updateControls = () => {
         if (input.value) textDrafts.set(room,input.value);
         else textDrafts.delete(room);
         send.hidden = !input.value.trim();
         camera.hidden = !send.hidden;
-        resizeField();
+        if (!autoSize && !sizeFrame) sizeFrame = requestAnimationFrame(resizeField);
         voice.hidden = !send.hidden && !recording;
     };
     const signalTyping = () => {
@@ -4557,6 +4689,9 @@ function composer(room) {
         updateControls();
         signalTyping();
     });
+    const emojiToggle = button(t('emoji'),() => toggleTray('emoji'),{ class:'icon-button emoji-toggle',icon:'smile',iconOnly:true });
+    emojiToggle.setAttribute('aria-expanded','false');
+    emojiToggle.setAttribute('aria-controls','chat-tray');
     const formNode = el('form',{ class:'composer',onsubmit:event => {
         event.preventDefault();
         const text = input.value.trim();
@@ -4585,7 +4720,7 @@ function composer(room) {
         el('div',{ class:'message-field' },
             button(t('attachment'),() => openAttachment(room,() => toggleTray('gifs')),{ class:'icon-button composer-attach',icon:'clip',iconOnly:true }),
             input,camera,
-            button(t('emoji'),() => toggleTray('emoji'),{ class:'icon-button',icon:'smile',iconOnly:true }),
+            emojiToggle,
             cameraPicker)),voice,send);
     input.addEventListener('keydown',event => {
         if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && matchMedia('(pointer: fine)').matches) {
@@ -4613,30 +4748,42 @@ function composer(room) {
             });
             if (!draft) return;
             recording = draft;
-            tray.hidden = true;
+            closeTray();
             formNode.hidden = true;
             dock.append(draft.node);
         } catch {
             handle(new Error('voiceError'));
         } finally { voice.disabled = false; }
     }
-    const tray = el('div',{ class:'chat-media-tray',hidden:true });
-    let activeTab;
+    const tray = el('div',{ id:'chat-tray',class:'chat-media-tray',hidden:true });
+    function closeTray() {
+        if (tray.hidden) return;
+        if (tray.contains(document.activeElement)) document.activeElement.blur();
+        tray.hidden = true;
+        tray.classList.remove('tray-searching');
+        emojiToggle.setAttribute('aria-expanded','false');
+        if (allowScroll) queueChatScroll();
+    }
+    input.addEventListener('focus',closeTray);
     function toggleTray(tab) {
-        if (!tray.hidden && activeTab === tab) { tray.hidden = true; return; }
+        if (!tray.hidden && tray.dataset.tab===tab) return closeTray();
         openTray(tab);
     }
     function openTray(tab) {
-        activeTab = tab;
+        if (!formNode.isConnected) return;
+        input.blur();
+        if (tray.contains(document.activeElement)) document.activeElement.blur();
         tray.hidden = false;
-        renderChatTray(tray,room,tab,openTray,emoji => {
+        emojiToggle.setAttribute('aria-expanded','true');
+        // Keep the category, search and scroll position when switching back to emoji.
+        if (tab!=='emoji' || tray.dataset.tab!==tab) renderChatTray(tray,room,tab,openTray,closeTray,emoji => {
             const start = input.selectionStart, end = input.selectionEnd;
             if (input.value.length-end+start+emoji.length > input.maxLength) return false;
             input.setRangeText(emoji,start,end,'end');
             input.dispatchEvent(new Event('input',{ bubbles:true }));
             return true;
         }).catch(handle);
-        if (allowScroll) requestAnimationFrame(scrollToEnd);
+        if (allowScroll) queueChatScroll();
     }
     formNode.prepend(stickerPanel.suggestions(input,{
         active:() => status.room===room && !recording,
@@ -4644,7 +4791,6 @@ function composer(room) {
     }));
     const dock = el('div',{ class:'composer-dock' },formNode,tray);
     applyReplyDraft(reply,room);
-    requestAnimationFrame(resizeField);
     return dock;
 }
 
@@ -4677,17 +4823,21 @@ async function presetGif([emoji,name,,color]) {
     return makeGif(frames,name.toLowerCase(),11);
 }
 
-async function renderChatTray(tray,room,tab,change,insert) {
+async function renderChatTray(tray,room,tab,change,closeTray,insert) {
     tray.dataset.tab = tab;
     const grid = el('div',{ class:'tray-scroll' });
     const rail = tab === 'stickers' ? el('div',{ class:'sticker-rail','aria-label':t('stickers') }) :
         tab === 'emoji' ? el('div',{ class:'emoji-category-rail',role:'group','aria-label':t('emojiCategories') }) : null;
     const search = searchInput(t(tab==='emoji' ? 'emojiSearch' : 'searchMedia'));
+    search.addEventListener('focus',() => tray.classList.add('tray-searching'));
+    search.addEventListener('keydown',event => {
+        if (event.key==='Enter' && !event.isComposing) { event.preventDefault(); search.blur(); }
+    });
     const emojiOffer = tab==='emoji' ? el('aside',{ class:'emoji-pack-offer','aria-label':t('emojiAppearance'),hidden:true }) : null;
     const tabs = el('div',{ class:'tray-tabs' },...['gifs','stickers','emoji'].map(key =>
         el('button',{ type:'button','aria-pressed':String(key===tab),onclick:() => change(key) },t(key))));
     const toolbar = el('div',{ class:'tray-toolbar' },icon('search',17),search,
-        button(t('close'),() => { tray.hidden = true; },{ class:'icon-button dialog-close',icon:'close',iconOnly:true }));
+        button(t('close'),closeTray,{ class:'icon-button dialog-close',icon:'close',iconOnly:true }));
     const upload = el('input',{ class:'sr-only',type:'file',accept:'image/gif,.gif',tabindex:-1 });
     const tools = tab === 'gifs' ? el('div',{ class:'tray-actions' },upload,
         button(t('pickGif'),() => upload.click(),{ class:'text-button' }),
@@ -4697,7 +4847,7 @@ async function renderChatTray(tray,room,tab,change,insert) {
     const perform = async (control,work) => {
         if (control.disabled || status.room !== room) return;
         control.disabled = true;
-        try { await work(); if (grid.isConnected) tray.hidden = true; }
+        try { await work(); if (grid.isConnected) closeTray(); }
         catch (error) { handle(error); }
         finally { control.disabled = false; }
     };
@@ -5048,6 +5198,7 @@ async function viewSearchResult(room,item) {
     closeDialog();
     if (status.room!==room.id) return;
     allowScroll = false;
+    restorePosition = undefined;
     if (!messageCache.has(item.id)) await refreshChat(true,Number(item.seq)+1);
     const target = messageCache.get(item.id)?.node;
     if (!target) throw new Error('missing');
@@ -5509,7 +5660,7 @@ function makeMessage(item, room, entry) {
             }
             if (header.type === 'text' && typeof header.text === 'string') {
                 node.classList.add('text-message');
-                display.textContent = filterWords(header.text,match => '•'.repeat(match.length));
+                display.replaceChildren(...messageText(filterWords(header.text,match => '•'.repeat(match.length)),openHandle));
             } else if (header.type === 'file') {
                 const format = typeof header.mime === 'string' ? header.mime.split(';')[0] : '';
                 const track = messageTrack(item,payload);
@@ -5534,7 +5685,7 @@ function makeMessage(item, room, entry) {
                     display.replaceChildren(chatFile(payload,format,typeof header.name === 'string' ? header.name : 'gap-file',kind,room,entry));
                 }
                 if (typeof header.caption === 'string' && header.caption.trim()) display.append(
-                    el('p',{ class:'media-caption',dir:'auto' },filterWords(header.caption.slice(0,1000),match => '•'.repeat(match.length))));
+                    el('p',{ class:'media-caption',dir:'auto' },messageText(filterWords(header.caption.slice(0,1000),match => '•'.repeat(match.length)),openHandle)));
             } else if (header.type === 'sticker' && header.sticker) {
                 node.classList.add('sticker-chat-message');
                 display.replaceChildren(stickerMessageButton(stickerVisual(header.sticker),() =>
@@ -5549,7 +5700,7 @@ function makeMessage(item, room, entry) {
                 if (content.classList.contains('sticker-message-button')) node.classList.add('sticker-chat-message');
                 display.replaceChildren(content);
             } else throw new Error('input');
-            if (allowScroll) scrollToEnd();
+            if (allowScroll) queueChatScroll();
             if (selectedMessages) paintSelection();
         }).catch(error => {
             if (signal.aborted || !node.isConnected) return;
@@ -5563,6 +5714,27 @@ function makeMessage(item, room, entry) {
         });
     }
     return { node,receipt,reactionBox };
+}
+
+// Decrypted messages and media can finish in batches. Measure the thread once per frame.
+let scrollFrame;
+function queueChatScroll() {
+    if (scrollFrame) return;
+    scrollFrame = requestAnimationFrame(() => {
+        scrollFrame = undefined;
+        if (allowScroll && status.room && !historyGap && !offlineMode) scrollToEnd();
+    });
+}
+
+function alignReadingPosition(scroll) {
+    if (restorePosition) {
+        const node = messageCache.get(restorePosition.id)?.node;
+        if (!node?.isConnected) return;
+        const delta = node.getBoundingClientRect().top-scroll.getBoundingClientRect().top-restorePosition.offset;
+        if (Math.abs(delta)>.5) scroll.scrollTop += delta;
+    } else if (allowScroll && !historyGap) {
+        scroll.scrollTop = scroll.scrollHeight;
+    }
 }
 
 function scrollToEnd(behavior = 'instant') {
@@ -5585,7 +5757,8 @@ function updateChatViewport() {
     chat.style.setProperty('--chat-viewport-height',height);
     chat.classList.add('chat-visual-viewport');
     chat.classList.toggle('chat-keyboard-open',keyboardOpen);
-    if (allowScroll && !channelSurface && !offlineMode) scrollToEnd();
+    if (!keyboardOpen) chat.querySelector('.tray-searching:not(:focus-within)')?.classList.remove('tray-searching');
+    if (allowScroll && !channelSurface && !offlineMode) queueChatScroll();
 }
 
 function updateAppViewport() {
@@ -5653,6 +5826,7 @@ function clearChatWindow() {
 }
 
 async function jumpToLatest(smooth = true) {
+    restorePosition = undefined;
     allowScroll = true;
     if (historyGap) {
         clearChatWindow();
@@ -5697,6 +5871,9 @@ async function readChatWindow(room,list,older,focus,newer,revision) {
     const query = newer ? { room:room.id,after:newest,inline:0 } :
         focus || older ? { room:room.id,before:focus ?? olderBefore,inline:0 } :
         { room:room.id,inline:latestSeen,...(olderBefore ? { floor:olderBefore } : {}),...(messageClock ? { since:messageClock } : {}) };
+    const initial = list.getAttribute('aria-busy')==='true' && !older && !newer && !focus;
+    const geometry = initial ? readingPositions.get(room.id) : null;
+    if (initial && restorePosition) query.resume = restorePosition.seq;
     const signal = chatRequests.signal;
     const result = await api('messages',undefined,query,{ signal }).catch(error => {
         if (!signal.aborted) throw error;
@@ -5712,19 +5889,28 @@ async function readChatWindow(room,list,older,focus,newer,revision) {
         messageClock = clock;
     }
     const animateNew = list.getAttribute('aria-busy') === 'false' && allowScroll && latestPage;
+    const heights = geometry && geometry.width===scroll.clientWidth ? geometry.heights : null;
+    if (initial && restorePosition) {
+        historyGap = Boolean(result.resumedGap);
+        if (!messages.some(item=>item.id===restorePosition.id)) {
+            const next = messages.find(item=>Number(item.seq)>=Number(restorePosition.seq));
+            restorePosition = next ? { id:next.id,seq:next.seq,offset:0 } : undefined;
+            allowScroll = !restorePosition && !historyGap;
+        }
+    }
     list.setAttribute('aria-busy','false');
     scroll.querySelector('.chat-history-loading,.chat-history-error')?.remove();
+    const responseIds = new Set(messages.map(item => item.id));
     const staleIds = new Set(stale);
     const removedLocal = new Set([...stale,...messages.filter(item=>Number(item.deleted)).map(item=>item.id)]);
     for (const [id,entry] of messageCache) {
-        if (latestPage && Number(entry.item.seq)>=Number(messages[0]?.seq ?? 0) && !messages.some(item=>item.id===id)) removedLocal.add(id);
+        if (latestPage && Number(entry.item.seq)>=Number(messages[0]?.seq ?? 0) && !responseIds.has(id)) removedLocal.add(id);
     }
-    forgetOfflineMessages(status.boot.user.id,[...removedLocal]).catch(() => {});
-    const responseIds = new Set(messages.map(item => item.id));
+    if (removedLocal.size) forgetOfflineMessages(status.boot.user.id,[...removedLocal]).catch(() => {});
     const first = Number(messages[0]?.seq ?? 0);
-    const currentHeight = scroll.scrollHeight;
+    const currentHeight = older ? scroll.scrollHeight : 0;
     const previousFloor = olderBefore;
-    const appendTarget = scroll.getBoundingClientRect();
+    const appendTarget = older || newer ? scroll.getBoundingClientRect() : null;
     const anchor = (older || newer) && !focus ? [...list.querySelectorAll('.message[data-entry]')]
         .find(node => node.getBoundingClientRect().bottom > appendTarget.top) : null;
     const anchorTop = anchor?.getBoundingClientRect().top;
@@ -5761,6 +5947,11 @@ async function readChatWindow(room,list,older,focus,newer,revision) {
             }
             Object.assign(entry,makeMessage(item,room,entry));
             entry.node.dataset.entry = item.id;
+            const height = heights?.get(item.id);
+            if (height && entry.pending) {
+                entry.node.style.minHeight = height+'px';
+                entry.pending.finally(() => entry.node.style.removeProperty('min-height'));
+            }
             if (animate) entry.node.classList.add('message-enter');
             messageCache.set(item.id,entry);
         }
@@ -5819,13 +6010,14 @@ async function readChatWindow(room,list,older,focus,newer,revision) {
     else if (!previousFloor || jump || catchUp || (older || focus) && first && first<=previousFloor) olderControl.hidden = !hasMore;
     scroll.querySelector('#newer-messages').hidden = !historyGap;
     const latestButton = scroll.closest('.chat-stage').querySelector('.to-latest');
-    if (historyGap) latestButton.hidden = false;
-    if (anchor?.isConnected) scroll.scrollTop += anchor.getBoundingClientRect().top-anchorTop;
+    if (historyGap || restorePosition) latestButton.hidden = false;
+    if (initial) alignReadingPosition(scroll);
+    else if (anchor?.isConnected) scroll.scrollTop += anchor.getBoundingClientRect().top-anchorTop;
     else if (older && !jump) scroll.scrollTop += scroll.scrollHeight-currentHeight;
     else if (allowScroll && latestPage) scrollToEnd();
 
     const latest = messages.findLast(item => item.sender !== status.boot.user.id && !Number(item.deleted));
-    if (latest && latestPage && !document.hidden && Number(room.writable ?? 1)) {
+    if (latest && latestPage && !historyGap && !document.hidden && Number(room.writable ?? 1)) {
         const mode = document.hasFocus() && allowScroll ? 'seen' : 'delivered';
         const marker = [room.id,latest.seq,mode].join(':');
         if (status.receipt !== marker) {
@@ -5890,7 +6082,7 @@ async function renderAdmin(main) {
             ],t('save'),async data => {
                 for (const key of flags) data[key] = data[key] === 'on';
                 await api('settings',data);
-                applyBoot(await api('boot'));
+                applyBoot(await api('boot',undefined,{ refresh:1 }));
                 showToast(t('saved'));
                 render();
             })),
@@ -5898,14 +6090,14 @@ async function renderAdmin(main) {
             el('section',{ class:'card stack' },el('h2',{},t('badge')),
                 actionButton('verificationBadge',async () => {
                     await api('badge',{ label:t('verificationBadge'),svg:blueSvg });
-                    applyBoot(await api('boot'));
+                    applyBoot(await api('boot',undefined,{ refresh:1 }));
                     showToast(t('saved'));
                     render();
                 }),
                 form([field(t('label'),'label',{ maxlength:50 }),el('label',{ class:'field' },el('span',{},t('svg')),
                     el('textarea',{ name:'svg',rows:4,dir:'ltr',maxlength:10000,required:true }))],t('addBadge'),async data => {
                     await api('badge',data);
-                    applyBoot(await api('boot'));
+                    applyBoot(await api('boot',undefined,{ refresh:1 }));
                     showToast(t('saved'));
                     render();
                 }),
@@ -5913,7 +6105,7 @@ async function renderAdmin(main) {
                     el('select',{ name:'badge' },el('option',{ value:'' },'—'),
                         ...status.boot.badges.map(badge => el('option',{ value:badge.id },badge.label))))],t('assignBadge'),async data => {
                     await api('assignBadge',data);
-                    applyBoot(await api('boot'));
+                    applyBoot(await api('boot',undefined,{ refresh:1 }));
                     showToast(t('saved'));
                     render();
                 }))));
@@ -6099,7 +6291,7 @@ setInterval(() => {
     if (offlineMode || !status.boot?.user?.home || document.hidden || Date.now() - lastInteraction > 120000) return;
     heartbeat().then(async () => {
         if (status.tab === 'profile') {
-            const fresh = await api('boot');
+            const fresh = await api('boot',undefined,{ refresh:1 });
             applyBoot(fresh);
             const stats = document.querySelector('.stats');
             if (stats && status.tab === 'profile' && !dialog.open) stats.replaceWith(profileStats(fresh.user));
