@@ -1,0 +1,22 @@
+name: Client bug report
+description: Report a reproducible problem with the client.
+title: "[Bug]: "
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the affected browser, OS, and client version. Use the local preview where possible.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Additional details
+      description: Redact personal data and credentials. Report vulnerabilities privately using SECURITY.md.

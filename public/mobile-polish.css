@@ -1,0 +1,116 @@
+:root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.app-shell { padding-top: var(--safe-top); padding-left: var(--safe-left); padding-right: var(--safe-right); }
+.chat-main { height: calc(100dvh - var(--safe-top)); }
+.onboard-map { padding-top: calc(1rem + var(--safe-top)); }
+.city-map { -webkit-touch-callout: none; user-select: none; overscroll-behavior: contain; }
+.map-stage { overflow: clip; }
+.chat-person { flex: 1; min-height: 2.75rem; }
+.chat-person > .truncate { min-width: 0; }
+.chat-person .chat-identity { display: flex; align-items: center; gap: .28rem; min-width: 0; }
+.chat-identity .badge, .chat-identity .profile-bow { flex: none; width: 1rem; height: 1rem; margin: 0; }
+.chat-person #room-presence { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.message .bubble { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.message .bubble img, .message .bubble a { -webkit-touch-callout: none; -webkit-user-drag: none; }
+.message .bubble { touch-action: pan-y; }
+.message .bubble input[type=range] { touch-action: auto; }
+.message-day { align-self: center; margin: .55rem 0 .24rem; max-width: 80%; padding: .2rem .7rem;
+    color: #d3e3ea; font-size: .73rem; font-weight: 680; border: 1px solid #a6c8cb26; border-radius: .55rem;
+    background: #10191ee8; text-align: center; }
+.receipt { display: inline-flex; align-items: center; letter-spacing: normal; color: #c1e1dc; }
+.receipt.seen { color: #8df9da; }
+.media-caption { margin: .36rem 0 .08rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-stage .composer { --composer-size: 2.8rem; align-items: flex-end; gap: .38rem; }
+.chat-stage .message-field { min-height: var(--composer-size); align-items: center; padding-inline: .5rem .18rem; }
+.chat-stage .message-field textarea { min-height: 2.6rem; padding-block: .61rem; line-height: 1.3; }
+.chat-stage .composer > :is(.composer-attach,.voice-button,.send-button) {
+    display: grid; place-items: center; width: var(--composer-size); height: var(--composer-size); padding: 0;
+}
+.chat-stage .composer .pack-button { width: 2.25rem; }
+.dialog-close { display: grid; place-items: center; border: 0; padding: 0; border-radius: 50%; width: 2.5rem;
+    height: 2.5rem; background: transparent; -webkit-tap-highlight-color: transparent; }
+.dialog-close:hover { background: #b7d1e01c; }
+.dialog-close:focus-visible { outline: 2px solid var(--mint); outline-offset: -3px; }
+
+.chat-media-tray { width: min(100% - 1.3rem, 42rem); margin: 0 auto .6rem; padding: .45rem;
+    background: #152029; border: 1px solid #41555e; border-radius: 1rem; }
+.tray-toolbar { display: flex; align-items: center; gap: .35rem; padding-inline: .5rem .05rem; background: #101920;
+    border-radius: .68rem; color: var(--muted); }
+.tray-toolbar input { flex: 1; width: 0; min-height: 2.35rem; border: 0; font-size: 1rem; background: transparent; }
+.tray-toolbar .dialog-close { width: 2.2rem; height: 2.2rem; }
+.tray-tabs { display: flex; gap: .35rem; margin-block: .45rem; }
+.tray-tabs button { flex: 1; padding: .32rem; border: 1px solid transparent; border-radius: .55rem; background: transparent; color: var(--muted); }
+.tray-tabs [aria-pressed=true] { border-color: #48726c; background: #223b3b; color: var(--mint); font-weight: 700; }
+.tray-scroll { max-height: min(26dvh,15.75rem); overflow: auto; overscroll-behavior: contain; }
+.tray-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(5.5rem,1fr)); gap: .3rem; }
+.tray-gif { display: grid; width: 100%; aspect-ratio: 1; place-content: center; place-items: center; overflow: hidden;
+    border: 1px solid #40565b; background: radial-gradient(at 66% 17%,#355857,#293951 59%,#1d2b39); border-radius: .65rem; }
+.tray-gif:nth-child(3n+2) { background: radial-gradient(at 22% 21%,#394760,#272c45 72%); }
+.tray-gif:nth-child(3n) { background: radial-gradient(at 66% 14%,#564358,#363051 68%); }
+.tray-gif span { font-size: clamp(1.5rem,8vw,2.4rem); line-height: 1.22; animation: gap-tray-bob 1.8s ease-in-out infinite alternate; }
+.tray-gif small { color: #deedeb; }
+.tray-gif:has(img) { display: block; padding: 0; }
+.tray-gif img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.tray-actions { display: flex; justify-content: space-between; gap: .25rem; }
+.tray-actions > button { padding: .35rem; }
+@keyframes gap-tray-bob { from { transform: translateY(3px) rotate(-6deg); } to { transform: translateY(-4px) rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { .tray-gif span { animation: none; } }
+
+.attachment-choice[aria-busy=true] { cursor: progress; color: var(--muted); background: #25353e; }
+form > .studio-filename { overflow-wrap: anywhere; }
+dialog.studio-sheet { width: min(52rem,calc(100% - 1.5rem)); max-width: 100%; max-height: 94dvh;
+    background: #10181f; border-color: #415758; }
+.studio-sheet .dialog-top { padding-bottom: .45rem; border-bottom: 1px solid #2b3d45; }
+.studio-preview { display: grid; place-items: center; height: clamp(11rem,48dvh,37rem); width: 100%; aspect-ratio: auto;
+    max-height: none; background: #080e14; border: 1px solid #2e444a; border-radius: .9rem; overflow: hidden; }
+.studio-preview > :is(canvas,img,video) { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.studio-preview > video { width: 100%; height: 100%; }
+.studio-bar, .studio-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
+.studio-brightness { display: flex; align-items: center; min-width: 7rem; flex: 1; }
+.studio-brightness input { width: 100%; accent-color: var(--mint); }
+.studio-sheet form > .button.primary { justify-self: end; min-width: 8rem; }
+.studio-sheet :is(textarea,input[type=text],select) { font-size: 1rem; }
+.story-editor form > .studio-preview { height: clamp(11rem,51dvh,44rem); }
+.story-photo-tools:empty { display: none; }
+.avatar-picker { justify-items: center; padding-block: .8rem 1rem; }
+.avatar-picker .hero-avatar { width: 5.4rem; height: 5.4rem; border-radius: 50%; }
+.avatar-picker > .button.primary { width: min(100%,20rem); }
+.avatar-editor .crop-canvas { max-height: 52dvh; object-fit: contain; }
+
+.profile-view .profile-banner { min-height: 15rem; border-radius: 1.25rem; }
+.profile-view .hero-avatar { width: 5.6rem; height: 5.6rem; border-radius: 50%; box-shadow: 0 0 0 3px #a8e7d36b; }
+.profile-view .profile-name { max-width: 100%; overflow-wrap: anywhere; font-size: clamp(1.42rem,5vw,1.9rem); }
+.profile-view .profile-handle { margin-top: .13rem; }
+.profile-rail { display: grid; gap: .55rem; }
+.profile-rail > .primary { justify-content: center; }
+.profile-more { border: 1px solid #334951; background: #17232c; border-radius: .85rem; }
+.profile-more summary { min-height: 2.85rem; display: flex; align-items: center; gap: .46rem; padding-inline: .8rem; cursor: pointer; }
+.profile-more summary::-webkit-details-marker { display: none; }
+.profile-more .profile-actions { padding: .5rem; border-top: 1px solid #334951; }
+.profile-information { padding: .65rem; border: 1px solid #334951; background: #111b22; border-radius: .85rem; }
+.profile-information .stats { margin: 0; }
+.profile-information .profile-bio { margin: 0 0 .55rem; }
+
+@media (max-width: 760px) {
+    .app-shell .chat-main, .app-shell .chat-main.has-room { height: calc(100dvh - var(--safe-top)); }
+    .conversation-head > .icon-button { width: clamp(2.07rem,9vw,2.7rem); padding: .35rem; }
+    .conversation-head { gap: .38rem; }
+    .conversation-head .chat-person .avatar { width: 2.35rem; height: 2.35rem; }
+    .conversation-head .chat-person { gap: .38rem; }
+    .chat-stage .composer { width: calc(100% - .8rem); margin-block: .42rem .5rem; }
+    .chat-stage .message-field textarea { font-size: 1rem; }
+    .tray-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    dialog:not(.studio-sheet):not(.sheet) { inset-block: var(--safe-top) var(--safe-bottom); }
+    dialog.studio-sheet { inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0;
+        padding: calc(.6rem + var(--safe-top)) max(.7rem,var(--safe-right)) max(.85rem,var(--safe-bottom)) max(.7rem,var(--safe-left));
+        border: 0; border-radius: 0; }
+    dialog.profile-sheet { max-height: min(88dvh,calc(100dvh - var(--safe-top) - var(--safe-bottom) - 1rem)); }
+    dialog.story-viewer { max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - .65rem); }
+}
+

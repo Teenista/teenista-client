@@ -1,0 +1,23 @@
+name: Feature or improvement
+description: Propose an improvement to the Teenista client.
+title: "[Idea]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem should this solve?
+      description: Explain the user need or the limitation you noticed.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed improvement
+      description: Describe your idea and any alternatives you considered.
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Examples or screenshots
+      description: Use synthetic data and avoid private account information.

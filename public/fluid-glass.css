@@ -1,0 +1,95 @@
+/* Apply fluid-glass to a screen or dialog to opt into the shared theme. */
+.fluid-glass {
+    --fg-bg: #15141d;
+    --fg-text: #f5f2fb;
+    --fg-muted: #a9a2b3;
+    --fg-label: #d7cde3;
+    --fg-placeholder: #958b9f;
+    --fg-accent: #c1a8ff;
+    --fg-focus: #b69af7;
+    --fg-success: #72d6bc;
+    --fg-danger: #ff9aaf;
+    --fg-surface-color: #211b2c;
+    --fg-surface-fill: linear-gradient(112deg,#242030f5 0%,#1b1528f7 54%,#191426f7 100%);
+    --fg-surface-edge: linear-gradient(120deg,#746881,#42354f 58%,#524263);
+    --fg-muted-edge: #4b405b;
+    --fg-accent-surface: linear-gradient(150deg,#59427e,#392d52);
+    --fg-accent-edge: #8d78ba;
+    --fg-button-fill: linear-gradient(105deg,#b29cf6,#8f6bdf);
+    --fg-button-edge: #ccb9f5;
+    --fg-button-ink: #1b1530;
+    --fg-radius: 24px;
+    --fg-pill: 999px;
+    --fg-blur: 14px;
+    --fg-shadow: 0 12px 32px #0907143d;
+    --fg-page-fill: radial-gradient(ellipse at 92% 1%,#2b203d99,transparent 42%),
+        radial-gradient(ellipse at 50% 103%,#25183252,transparent 27%),var(--fg-bg);
+    color: var(--fg-text);
+    color-scheme: dark;
+}
+
+.fluid-glass .fg-surface {
+    border: 1px solid transparent;
+    border-radius: var(--fg-radius);
+    background: var(--fg-surface-color);
+    background: var(--fg-surface-fill) padding-box,var(--fg-surface-edge) border-box;
+    -webkit-backdrop-filter: blur(var(--fg-blur));
+    backdrop-filter: blur(var(--fg-blur));
+}
+.fluid-glass .fg-emphasis {
+    border-color: var(--fg-focus);
+    border-width: 1.5px;
+    background: var(--fg-surface-fill) padding-box;
+}
+.fluid-glass .fg-label {
+    color: var(--fg-label);
+    font-weight: 720;
+    font-size: 14px;
+    line-height: 1.4;
+}
+.fluid-glass .fg-button {
+    min-height: 57px;
+    border: 1px solid var(--fg-button-edge);
+    border-radius: var(--fg-pill);
+    background: var(--fg-button-fill);
+    color: var(--fg-button-ink);
+    font-weight: 750;
+    font-size: 17px;
+    line-height: 1.3;
+    box-shadow: inset 0 0 0 1px #ffffff18,var(--fg-shadow);
+    transition: filter .16s ease,transform .16s ease,box-shadow .16s ease;
+}
+.fluid-glass .fg-button:hover:not(:disabled) { background: var(--fg-button-fill); border-color: var(--fg-button-edge); filter: brightness(1.06); }
+.fluid-glass .fg-button:active:not(:disabled) { transform: scale(.99); filter: brightness(.97); }
+.fluid-glass .fg-button:disabled {
+    opacity: 1;
+    cursor: not-allowed;
+    color: #897e99;
+    border-color: transparent;
+    background: var(--fg-surface-fill) padding-box,var(--fg-surface-edge) border-box;
+    box-shadow: none;
+}
+.fluid-glass .fg-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--fg-muted-edge);
+    border-radius: 50%;
+    color: var(--fg-accent);
+    background: linear-gradient(145deg,#322a3fdd,#1d172bde);
+}
+.fluid-glass .fg-icon-accent { color: #efe7ff; border-color: var(--fg-accent-edge); background: var(--fg-accent-surface); }
+.fluid-glass :is(.fg-icon,.fg-button):focus-visible { outline: 2px solid var(--fg-focus); outline-offset: 3px; }
+.fluid-glass :is(.fg-surface):focus-within { outline-color: var(--fg-focus); }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .fluid-glass .fg-surface { background: var(--fg-surface-color); border-color: var(--fg-muted-edge); }
+    .fluid-glass .fg-emphasis { border-color: var(--fg-focus); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .fluid-glass .fg-button { transition: none; }
+    .fluid-glass .fg-button:active { transform: none; }
+}

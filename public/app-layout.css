@@ -1,0 +1,45 @@
+html.app-page, html.app-page body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+.app-page body { position: fixed; inset: 0; min-width: 0; }
+.app-page #app { height: 100%; min-height: 0; overflow: hidden; }
+.app-page .app-shell {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 100%;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    grid-template-rows: minmax(0,1fr);
+    background-attachment: scroll;
+}
+.app-page .app-shell > :is(.chat-main,.live-map-screen) { height: 100%; min-height: 0; }
+.app-shell > .app-scroll-panel {
+    min-height: 0;
+    flex: 1;
+    overflow: hidden auto;
+    overscroll-behavior-y: none;
+    scrollbar-width: thin;
+    scrollbar-color: #494563 transparent;
+}
+.app-scroll-panel:focus-visible { outline-offset: -.15rem; }
+.app-scroll-panel .tweet-top { top: 0; }
+
+@media (max-width:760px) {
+    .app-page .app-shell .nav-rail { touch-action: none; }
+    .app-shell > .app-scroll-panel {
+        margin-block-end: var(--dock-space);
+        -webkit-overflow-scrolling: touch;
+    }
+    .app-page .app-shell > .app-scroll-panel { padding-block-end: .85rem; scroll-padding-block-end: .85rem; }
+    .app-page .app-shell.app-keyboard-open {
+        inset-block-start: var(--app-viewport-top);
+        height: var(--app-viewport-height);
+    }
+    .app-shell.app-keyboard-open > .app-scroll-panel { margin-block-end: 0; }
+    .app-shell.app-keyboard-open > .chat-main { padding-block-end: .4rem; }
+    .app-shell.app-keyboard-open .live-map .map-overlay-bottom { inset-block-end: .5rem; }
+    .app-shell.app-keyboard-open .nav-rail { visibility: hidden; }
+}

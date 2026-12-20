@@ -1,0 +1,7 @@
+node_modules/
+public/*-v[0-9]*.js
+public/*-v[0-9]*.css
+.env
+.env.*
+*.log
+*.local

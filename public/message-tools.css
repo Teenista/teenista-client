@@ -1,0 +1,253 @@
+.chat-stage[data-kind] .text-message .bubble { display: block; }
+.chat-stage .bubble > .message-meta { margin-block-start: .2rem; }
+.chat-stage .bubble > .message-meta time { direction: ltr; unicode-bidi: isolate; }
+.chat-stage .message { -webkit-touch-callout: none; }
+.chat-stage .message > .bubble { -webkit-user-select: none; user-select: none; }
+.chat-stage .message:focus-visible { border-radius: 1.1rem; }
+
+dialog.message-context-dialog {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: hidden;
+}
+dialog.message-context-dialog,
+dialog.message-context-dialog * {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.message-context-dialog > .dialog-top { display: none; }
+.message-context-dialog::backdrop {
+    background: radial-gradient(ellipse at 60% 20%,#2b1d3e35,#0b091ca6);
+    -webkit-backdrop-filter: blur(11px) saturate(115%);
+    backdrop-filter: blur(11px) saturate(115%);
+}
+.message-context-panel {
+    position: absolute;
+    left: .65rem;
+    top: .65rem;
+    width: min(19rem,calc(100% - 1.3rem));
+    max-height: calc(100% - max(.7rem,var(--safe-top)) - max(.7rem,var(--safe-bottom)));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .48rem;
+    outline: none;
+    --menu-origin: left center;
+}
+.message-context-panel[data-side=end] { align-items: flex-end; --menu-origin: right center; }
+[dir=rtl] .message-context-panel { --menu-origin: right center; }
+[dir=rtl] .message-context-panel[data-side=end] { --menu-origin: left center; }
+.message-context-panel > * { transform-origin: var(--menu-origin); }
+.message-context-reactions,.message-context-actions {
+    border: 1px solid #c7b1ee36;
+    background: #231d35;
+    box-shadow: inset 0 1px 0 #f4e7ff26,0 .8rem 2rem #10091b65;
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+    .message-context-reactions,.message-context-actions {
+        background: linear-gradient(148deg,#674e8366,#25203cd9 46%,#18172bc7);
+        -webkit-backdrop-filter: blur(18px) saturate(145%);
+        backdrop-filter: blur(18px) saturate(145%);
+    }
+}
+.message-context-reactions {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(6,minmax(0,1fr));
+    width: min(16.85rem,100%);
+    gap: .12rem;
+    padding: .2rem .28rem;
+    border-radius: 1.2rem;
+}
+.message-context-reactions > .reaction-chip {
+    width: 100%;
+    min-width: 0;
+    padding-inline: .1rem;
+    border-color: transparent;
+    border-radius: .92rem;
+    background: transparent;
+    transition: background-color .13s ease,border-color .13s ease,scale .16s ease;
+}
+.message-context-preview {
+    flex: none;
+    width: min(100%,max(6rem,var(--message-preview-width,8rem)));
+    display: grid;
+    gap: .19rem;
+    padding: .51rem .66rem;
+    border: 1px solid #b8a5d340;
+    border-radius: 1rem;
+    border-end-start-radius: .4rem;
+    background: linear-gradient(128deg,#342944,#281f36);
+    box-shadow: 0 .45rem 1.2rem #10091b61;
+}
+.message-context-preview.outgoing {
+    border-end-start-radius: 1rem;
+    border-end-end-radius: .4rem;
+    background: linear-gradient(132deg,#634587,#483265);
+}
+.message-context-preview span { overflow-wrap: anywhere; overflow: hidden; }
+.message-context-text { max-height: 4.1em; }
+.message-context-quote {
+    padding-inline-start: .44rem;
+    border-inline-start: 2px solid #d5b9f5;
+    max-height: 2.8em;
+    color: #deccf3;
+    font-size: .78rem;
+}
+.message-context-preview time { justify-self: end; font-size: .71rem; color: #daccef; }
+.message-context-actions {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    gap: .12rem;
+    width: min(14rem,100%);
+    min-height: 0;
+    padding: .36rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 1.13rem;
+    scrollbar-width: thin;
+}
+.message-context-highlight {
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    top: 0;
+    inset-inline: .36rem;
+    height: var(--highlight-height,2.62rem);
+    transform: translateY(var(--highlight-top,0px));
+    border-radius: .72rem;
+    border: 1px solid #e6d3ff45;
+    background: linear-gradient(126deg,#d9bcff42,#b693f428);
+    box-shadow: inset 0 1px 0 #f4e7ff2b;
+    opacity: 0;
+    transition: opacity .12s ease;
+}
+.message-context-actions[data-row-highlight] > .message-context-highlight { opacity: 1; }
+.message-context-actions[data-highlight-moving] > .message-context-highlight {
+    transition: transform .155s cubic-bezier(.18,.72,.26,1),height .155s ease,opacity .12s ease;
+}
+.message-context-actions > button {
+    flex: none;
+    justify-content: flex-start;
+    gap: .65rem;
+    min-height: 2.62rem;
+    padding: .47rem .64rem;
+    text-align: start;
+    border-radius: .72rem;
+    background: transparent;
+    border-color: transparent;
+    font-size: .92rem;
+    font-weight: 580;
+    transition: background-color .14s ease,border-color .14s ease,box-shadow .14s ease;
+}
+.message-context-actions > button > svg { color: #decaf8; transition: translate .15s ease; }
+.message-context-actions > .message-context-danger,.message-context-danger > svg { color: #ffabb7; }
+.message-context-actions > .message-context-select { border-block-start-color: #decaf829; }
+.message-context-reactions [data-message-highlight],
+.message-context-panel button:focus-visible {
+    background: #c9abf335;
+    border-color: #e6d3ff45;
+    box-shadow: inset 0 1px 0 #f4e7ff2b;
+}
+.message-context-actions > button[data-message-highlight] > svg { translate: 0 -.13rem; }
+.message-context-reactions > button[data-message-highlight] { scale: 1.09; }
+
+@media (hover:hover) {
+    .message-context-panel:not([data-message-dragging]) button:hover {
+        background: #c9abf335;
+        border-color: #e6d3ff45;
+        box-shadow: inset 0 1px 0 #f4e7ff2b;
+    }
+}
+
+.message-selection-head,.message-selection-actions {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    flex: none;
+    padding: .45rem .65rem;
+    background: #211a33;
+}
+.message-selection-head { justify-content: space-between; border-block-end: 1px solid #594479; }
+.message-selection-actions { justify-content: space-around; border-block-start: 1px solid #594479; }
+.message-selection-actions .button { min-width: 0; padding-inline: .5rem; font-size: .84rem; }
+.selection-delete { color: #ffabb7; }
+.message-check { display: none; }
+.chat-stage[data-selecting] > :is(.conversation-head,.composer-dock,.group-closed,.to-latest) { display: none; }
+.chat-stage[data-selecting] article.message:not(.outbox-message) {
+    position: relative;
+    display: grid;
+    width: 100%;
+    max-width: none;
+    align-self: stretch;
+    margin-inline: 0;
+    padding-block: .15rem;
+    padding-inline: 2rem 0;
+    border-radius: .75rem;
+}
+.chat-stage[data-selecting] article.message-selected { background: #b49aff23; }
+.chat-stage[data-selecting] article.message > .bubble { justify-self: start; max-width: min(85%,36rem); }
+.chat-stage[data-selecting] article.message.outgoing > .bubble { justify-self: end; }
+.chat-stage[data-selecting] article.group-from > .bubble { margin-inline-start: 2.6rem; }
+.chat-stage[data-selecting] article.group-from > .group-msg-avatar { inset-inline-start: 2rem; }
+.chat-stage[data-selecting] .message-check {
+    position: absolute;
+    inset-inline-start: .22rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    padding: 0;
+    width: 1.35rem;
+    height: 1.35rem;
+    border: 1px solid #b9a2df;
+    border-radius: .5rem;
+    background: #20192f;
+    color: transparent;
+}
+.chat-stage[data-selecting] .message-check[aria-checked=true] { background: #ceb6f8; color: #211735; }
+
+.media-editor-stage > canvas:is([data-mode=crop],[data-mode=ink]) { touch-action: none; cursor: crosshair; }
+.studio-mode-tools { display: flex; flex: 1 1 100%; align-items: center; gap: .45rem; }
+.studio-mode-tools input[type=color] { width: 2.55rem; min-height: 2rem; padding: .15rem; }
+.studio-mode-tools input[type=range] { width: min(7rem,32vw); }
+.media-editor-tools .studio-tools button[aria-pressed=true] { background: #49365f; color: #f5eaff; }
+
+@media (prefers-reduced-motion:no-preference) {
+    .message-context-actions { animation: message-context-enter .24s cubic-bezier(.16,.82,.22,1) both; }
+    .message-context-reactions { animation: reaction-tray-enter .24s cubic-bezier(.19,.8,.25,1) both; }
+    .message-context-preview { animation: message-preview-enter .22s cubic-bezier(.22,.78,.28,1) both; }
+    .message-context-reactions button { animation: message-reaction-enter .32s cubic-bezier(.16,.82,.27,1.3) both; }
+    .message-context-reactions button:nth-child(2) { animation-delay: .025s; }
+    .message-context-reactions button:nth-child(3) { animation-delay: .05s; }
+    .message-context-reactions button:nth-child(4) { animation-delay: .075s; }
+    .message-context-reactions button:nth-child(5) { animation-delay: .1s; }
+    .message-context-reactions button:nth-child(6) { animation-delay: .125s; }
+    .message-selection-head,.message-selection-actions { animation: message-context-enter .16s ease-out both; }
+    .message-context-dialog::backdrop { animation: message-scrim .2s ease-out both; }
+    @keyframes message-context-enter { from { opacity: 0; transform: translateY(8px) scale(.97); } }
+    @keyframes reaction-tray-enter { from { opacity: 0; transform: translateY(9px) scale(.93); } }
+    @keyframes message-preview-enter { from { opacity: .46; transform: translateY(var(--message-lift,0px)) scale(.97); } }
+    @keyframes message-reaction-enter { from { opacity: 0; transform: translateY(7px) scale(.64); } }
+    @keyframes message-scrim { from { opacity: 0; } }
+}
+
+@media (prefers-reduced-motion:reduce) {
+    .message-context-panel button,.message-context-panel svg,
+    .message-context-actions[data-highlight-moving] > .message-context-highlight { transition: none; }
+    .message-context-panel [data-message-highlight] { scale: none; }
+}

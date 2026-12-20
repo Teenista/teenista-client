@@ -1,0 +1,32 @@
+{
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "name": "Teenista Development",
+  "short_name": "Teenista Dev",
+  "description": "Local client development preview.",
+  "display": "standalone",
+  "background_color": "#0e0d15",
+  "theme_color": "#0e0d15",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "teenista-logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "teenista-logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "teenista-logo-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

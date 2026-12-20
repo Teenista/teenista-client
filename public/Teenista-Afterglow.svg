@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Neutral demonstration city</title>
+  <rect width="1024" height="1024" fill="#173246"/>
+  <path d="M0 0H830L940 136V890L815 1024H0Z" fill="#263c46"/>
+  <g fill="#3a5157" stroke="#587278" stroke-width="2">
+    <rect x="40" y="50" width="82" height="82" rx="8"/>
+    <rect x="160" y="50" width="82" height="82" rx="8"/>
+    <rect x="280" y="50" width="82" height="82" rx="8"/>
+    <rect x="400" y="50" width="82" height="82" rx="8"/>
+    <rect x="520" y="50" width="82" height="82" rx="8"/>
+    <rect x="640" y="50" width="82" height="82" rx="8"/>
+    <rect x="760" y="50" width="82" height="82" rx="8"/>
+    <rect x="40" y="170" width="82" height="82" rx="8"/>
+    <rect x="160" y="170" width="82" height="82" rx="8"/>
+    <rect x="280" y="170" width="82" height="82" rx="8"/>
+    <rect x="400" y="170" width="82" height="82" rx="8"/>
+    <rect x="520" y="170" width="82" height="82" rx="8"/>
+    <rect x="640" y="170" width="82" height="82" rx="8"/>
+    <rect x="760" y="170" width="82" height="82" rx="8"/>
+    <rect x="40" y="290" width="82" height="82" rx="8"/>
+    <rect x="160" y="290" width="82" height="82" rx="8"/>
+    <rect x="280" y="290" width="82" height="82" rx="8"/>
+    <rect x="400" y="290" width="82" height="82" rx="8"/>
+    <rect x="520" y="290" width="82" height="82" rx="8"/>
+    <rect x="640" y="290" width="82" height="82" rx="8"/>
+    <rect x="760" y="290" width="82" height="82" rx="8"/>
+    <rect x="40" y="410" width="82" height="82" rx="8"/>
+    <rect x="160" y="410" width="82" height="82" rx="8"/>
+    <rect x="280" y="410" width="82" height="82" rx="8"/>
+    <rect x="400" y="410" width="82" height="82" rx="8"/>
+    <rect x="520" y="410" width="82" height="82" rx="8"/>
+    <rect x="640" y="410" width="82" height="82" rx="8"/>
+    <rect x="760" y="410" width="82" height="82" rx="8"/>
+    <rect x="40" y="530" width="82" height="82" rx="8"/>
+    <rect x="160" y="530" width="82" height="82" rx="8"/>
+    <rect x="280" y="530" width="82" height="82" rx="8"/>
+    <rect x="400" y="530" width="82" height="82" rx="8"/>
+    <rect x="520" y="530" width="82" height="82" rx="8"/>
+    <rect x="640" y="530" width="82" height="82" rx="8"/>
+    <rect x="760" y="530" width="82" height="82" rx="8"/>
+    <rect x="40" y="650" width="82" height="82" rx="8"/>
+    <rect x="160" y="650" width="82" height="82" rx="8"/>
+    <rect x="280" y="650" width="82" height="82" rx="8"/>
+    <rect x="400" y="650" width="82" height="82" rx="8"/>
+    <rect x="520" y="650" width="82" height="82" rx="8"/>
+    <rect x="640" y="650" width="82" height="82" rx="8"/>
+    <rect x="760" y="650" width="82" height="82" rx="8"/>
+    <rect x="40" y="770" width="82" height="82" rx="8"/>
+    <rect x="160" y="770" width="82" height="82" rx="8"/>
+    <rect x="280" y="770" width="82" height="82" rx="8"/>
+    <rect x="400" y="770" width="82" height="82" rx="8"/>
+    <rect x="520" y="770" width="82" height="82" rx="8"/>
+    <rect x="640" y="770" width="82" height="82" rx="8"/>
+    <rect x="760" y="770" width="82" height="82" rx="8"/>
+    <rect x="40" y="890" width="82" height="82" rx="8"/>
+    <rect x="160" y="890" width="82" height="82" rx="8"/>
+    <rect x="280" y="890" width="82" height="82" rx="8"/>
+    <rect x="400" y="890" width="82" height="82" rx="8"/>
+    <rect x="520" y="890" width="82" height="82" rx="8"/>
+    <rect x="640" y="890" width="82" height="82" rx="8"/>
+    <rect x="760" y="890" width="82" height="82" rx="8"/>
+  </g>
+  <g stroke="#99918a" stroke-width="12" opacity=".8">
+    <path d="M0 150H900M0 270H900M0 390H900M0 510H900M0 630H900M0 750H900M0 870H900"/>
+    <path d="M145 0V1024M265 0V1024M385 0V1024M505 0V1024M625 0V1024M745 0V1024M865 0V1024"/>
+  </g>
+  <text x="50" y="995" font-family="sans-serif" font-size="24" fill="#cfdae8">DEVELOPMENT MAP</text>
+</svg>
