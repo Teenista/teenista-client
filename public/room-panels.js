@@ -1,5 +1,5 @@
 import { t,lang,errorText } from './i18n.js?v=50';
-import { optionRow,optionGroup,channelTitle,messageText,avatar,button,el,field,icon,searchInput,filePicker } from './ui.js?v=50';
+import { onContextAction,optionRow,optionGroup,channelTitle,messageText,avatar,button,el,field,icon,searchInput,filePicker } from './ui.js?v=50';
 import { base64,uniqueId } from './crypto.js';
 import { musicFile } from './music.js?v=33';
 import { captureVoice } from './voice.js?v=33';
@@ -63,7 +63,7 @@ function jpegFile(file,maxSide,maxBytes) {
     });
 }
 
-export function createRoomPanels({ api,openHandle,badge,forwardPost,present,form,row,notify,handle,close,ask,account,rooms,openRoom,refreshRooms,playTrack,cropPhoto,mountChannel,offline,offlineFeed,rememberFeed,reconnect }) {
+export function createRoomPanels({ api,openHandle,badge,forwardPost,present,form,row,notify,handle,close,ask,account,rooms,openRoom,refreshRooms,channelRemoved,playTrack,cropPhoto,mountChannel,offline,offlineFeed,rememberFeed,reconnect }) {
     let panelRevision = 0;
     let feedChanged = false;
     const handleLabel = channel => el('bdi',{dir:'ltr'},'@'+channel.handle);
@@ -332,6 +332,33 @@ export function createRoomPanels({ api,openHandle,badge,forwardPost,present,form
         return editor;
     }
 
+    function exitChannel(channel,fromDirectory=false) {
+        const owner=channel.owner===account();
+        if (!owner && !(channel.subscriber || Number(channel.subscribed))) return null;
+        const action=owner?'channelDelete':'channelLeft';
+        return optionRow(action,owner?'trash':'logout',run(async()=>{
+            if (await ask(t(action),channel.name+' · '+t(action+'Help'),t(action))) {
+                await api('channelChange',{channel:channel.id,action});
+                channelDrafts.delete(account()+':'+channel.id);
+                await channelRemoved(channel.id);
+            }
+            if (fromDirectory) await channels();
+        }),{danger:true});
+    }
+
+    function channelActions(node,channel,fromDirectory=false) {
+        if (offline()) return node;
+        return onContextAction(node,()=>{
+            const exit=exitChannel(channel,fromDirectory);
+            present(channel.name,el('section',{class:'option-stack'},
+                optionGroup(exit || optionRow('channelSubscribe','plus',run(async()=>{
+                    await api('channelChange',{channel:channel.id,action:'channelJoined'});
+                    await refreshRooms();
+                    await channelPanel(channel.id);
+                })))),'sheet option-sheet');
+        });
+    }
+
     async function channels() {
         let searchRevision = 0,timer,request;
         const list = el('div',{ class:'stack' });
@@ -357,8 +384,8 @@ export function createRoomPanels({ api,openHandle,badge,forwardPost,present,form
                 const answer = await api('channels',undefined,{ q:find.value.trim() },{signal:request.signal});
                 if (revision!==searchRevision || !page.isConnected) return;
                 list.replaceChildren(...(answer.channels.length ? answer.channels.map(channel =>
-                    el('button',{ class:'channel-list-row',type:'button',onclick:run(() => channelPanel(channel.id)) },
-                        identity(portrait(channel,true),channelTitle(channel),handleLabel(channel)),icon('chevronForward',18))) : [empty()]));
+                    channelActions(el('button',{ class:'channel-list-row',type:'button',onclick:run(() => channelPanel(channel.id)) },
+                        identity(portrait(channel,true),channelTitle(channel),handleLabel(channel)),icon('chevronForward',18)),channel,true)) : [empty()]));
             } catch (error) { if (page.isConnected && revision===searchRevision) list.textContent = errorText(error); }
         }
         await update();
@@ -447,11 +474,7 @@ export function createRoomPanels({ api,openHandle,badge,forwardPost,present,form
                     identity(portrait(channel,true),channelTitle(channel),handleLabel(channel)),
                     channel.about ? el('p',{ dir:'auto',class:'muted' },channel.about) : null,
                     optionGroup(admin ? optionRow('channelSettings','settings',open('settings'),{next:true}) : null,sharing),
-                    channel.subscriber && channel.owner!==account() ? optionGroup(optionRow('channelLeft','logout',run(async () => {
-                        if (!await ask(t('channelLeft'),channel.name,t('channelLeft'))) return;
-                        await api('channelChange',{ channel:id,action:'channelLeft' });
-                        await channels();
-                    }),{danger:true})) : null,
+                    channel.subscriber || channel.owner===account() ? optionGroup(exitChannel(channel)) : null,
                 ];
                 present(t('more'),el('section',{class:'option-stack'},opts),'sheet option-sheet');
             };
@@ -512,6 +535,7 @@ export function createRoomPanels({ api,openHandle,badge,forwardPost,present,form
                 portrait(channel,true),el('span',{ class:'truncate' },
                     el('strong',{ class:'chat-identity truncate',dir:'auto' },channelTitle(channel)),
                     el('small',{ class:'muted fine' },channel.subscribers==null ? handleLabel(channel) : subtitle)));
+            channelActions(channelIdentity,channel);
             const memberFooter = () => el('footer',{ class:'composer-dock channel-reader-dock' },
                 el('div',{ class:'channel-reader-tools' },
                     utility('channelShare',run(()=>share()),'share'),
@@ -787,7 +811,7 @@ export function createRoomPanels({ api,openHandle,badge,forwardPost,present,form
             }) : null,button(t('back'),run(back))),'sheet');
     }
 
-    return { groupPanel,channels,channelPanel,cancelChannel:()=>{ panelRevision++; }, joinGroup:async token => {
+    return { groupPanel,channels,channelPanel,channelActions,cancelChannel:()=>{ panelRevision++; }, joinGroup:async token => {
         const result = await api('groupJoin',{ token });
         if (result.room) { await refreshRooms(); openRoom(result.room); }
         else notify(t('groupJoinSent'));

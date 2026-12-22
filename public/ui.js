@@ -14,7 +14,18 @@ export function el(tag, attrs = {}, ...children) {
         }
         else element.setAttribute(key, value === true ? '' : value);
     }
-    element.append(...children.flat().filter(child => child !== null && child !== undefined && child !== false));
+    const parts=children.flat().filter(child => child !== null && child !== undefined && child !== false);
+    // Keep the rank beside the name in interface order, even in an auto-direction heading.
+    const rankIndex=parts.findIndex(child=>child?.classList?.contains('identity-rank'));
+    if (rankIndex>0 && typeof parts[rankIndex-1]==='string') {
+        const name=el('bdi',{dir:'auto'},parts[rankIndex-1]);
+        const pair=document.createElement('span');
+        pair.className='ranked-name';
+        pair.dir=lang()==='fa'?'rtl':'ltr';
+        pair.append(name,parts[rankIndex]);
+        parts.splice(rankIndex-1,2,pair);
+    }
+    element.append(...parts);
     return element;
 }
 
@@ -429,4 +440,41 @@ export function paintResidents(map,plots,onPlot,own,visitActions) {
         cards.push(marker);
     }
     pins.replaceChildren(...connectors,...visiting,...cards);
+}
+
+// Native context menus, keyboard menus and stationary touch holds use the same action.
+export function onContextAction(node,open) {
+    let start,timer,ignoreUntil=0;
+    const reset=()=>{clearTimeout(timer);start=null;};
+    function trigger() {
+        reset();
+        if (!node.isConnected || performance.now()<ignoreUntil) return;
+        ignoreUntil=performance.now()+800;
+        open();
+    }
+    node.addEventListener('contextmenu',event=>{event.preventDefault();trigger();});
+    node.addEventListener('keydown',event=>{
+        if (event.key==='ContextMenu' || (event.shiftKey && event.key==='F10')) {
+            event.preventDefault();trigger();
+        }
+    });
+    node.addEventListener('pointerdown',event=>{
+        reset();
+        if (!event.isPrimary || event.pointerType==='mouse' || event.button!==0) return;
+        start=event;
+        timer=setTimeout(trigger,480);
+    });
+    // A held touch may end over the newly opened sheet. Cancel the synthetic
+    // click before it can hit the backdrop or select a destructive action.
+    node.addEventListener('touchend',event=>{
+        if (performance.now()<ignoreUntil && event.cancelable) event.preventDefault();
+    },{passive:false});
+    node.addEventListener('pointermove',event=>{
+        if (start && Math.hypot(start.clientX-event.clientX,start.clientY-event.clientY)>10) reset();
+    });
+    for (const name of ['pointerup','pointercancel','pointerleave']) node.addEventListener(name,reset);
+    node.addEventListener('click',event=>{
+        if (performance.now()<ignoreUntil) {event.preventDefault();event.stopImmediatePropagation();}
+    },true);
+    return node;
 }

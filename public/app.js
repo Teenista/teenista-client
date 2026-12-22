@@ -33,10 +33,14 @@ const toast = document.querySelector('#toast');
 const stickerPanel = createStickerPanel({ api,present:showDialog,handle,account:() => status.boot?.user?.id });
 const music = createMusic({ dialog,present:showDialog,account:() => status.boot?.user?.id,notify:showToast,forward:forwardTrack });
 const social64=createSocial({api,show:showDialog,close:closeDialog,ask,notify:showToast,handle,
-    current:()=>status.boot?.user,openProfile,openHandle,badge,titleOf});
+    current:()=>status.boot?.user,openProfile,openHandle,badge,titleOf,forwardMessage});
 const roomPanels = createRoomPanels({ api,openHandle,badge,forwardPost,present:showDialog,form,row:settingRow,notify:showToast,handle,close:closeDialog,ask,
     account:() => status.boot?.user?.id,rooms:() => status.rooms,openRoom,refreshRooms:syncRooms,
-    mountChannel,offline:() => offlineMode,offlineFeed,rememberFeed:rememberChannelFeed,reconnect:init,
+    mountChannel,channelRemoved:async id=>{
+        if (channelSurface?.id===id) openRoom(null);
+        await channelsPending?.catch(()=>{});
+        await syncChannels();
+    },offline:() => offlineMode,offlineFeed,rememberFeed:rememberChannelFeed,reconnect:init,
     playTrack:(track,back) => music.showPlayer(track,{ tracks:()=>[track],back,single:true }),cropPhoto:cropRoomPhoto });
 dialog.addEventListener('close', () => {
     if (dialog.open) return;
@@ -74,7 +78,7 @@ let handledRoomLink = false;
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const time = () => Math.floor(Date.now() / 1000);
-const appVersion = 64;
+const appVersion = 65;
 let sessionEpoch = 0, sessionCheck, identityRetryAt = 0;
 let offlineMode = false, offlineRun = 0, offlineRoomList, offlineChannelList, offlineSnapshot, channelSurface;
 const offlineSync = createOfflineSync(api,(owner,device) =>
@@ -368,8 +372,12 @@ function closeDialog(value = '') {
 }
 
 // Dismiss action-only sheets from the backdrop. Never discard an editor or form this way.
+let backdropPress=false;
+dialog.addEventListener('pointerdown',event=>{backdropPress=event.target===dialog;});
 dialog.addEventListener('click',event => {
-    if (event.target!==dialog || !dialog.classList.contains('option-sheet')) return;
+    const startedOnBackdrop=backdropPress;
+    backdropPress=false;
+    if (!startedOnBackdrop || event.target!==dialog || !dialog.classList.contains('option-sheet')) return;
     const rect = dialog.getBoundingClientRect();
     if (event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom) closeDialog();
 });
@@ -393,6 +401,7 @@ function showDialog(title, content, layout = '') {
     dialog.replaceChildren(el('div', { class: 'dialog-top' }, el('h2', {}, title),
         button(t('close'), () => closeDialog(), { icon: 'close', iconOnly: true, class: 'icon-button dialog-close' })),
     content);
+    backdropPress=false;
     dialog.showModal();
     dialog.scrollTop = 0;
     if (dialog.classList.contains('media-screen')) updateMediaViewport();
@@ -528,6 +537,8 @@ function authWelcome() {
             el('button',{ type:'button',class:'button primary fg-button auth-cta',onclick:() => {
                 status.startedSignIn = true;
                 render();
+                // iOS only opens its keyboard while handling the user's tap.
+                app.querySelector('input[name=phone]')?.focus();
             } },t('startSignIn'),icon('arrow',21)))));
     updateAuthViewport();
 }
@@ -575,8 +586,9 @@ function authPhone() {
     const updatePrefix = value => { prefix.hidden = /^(?:\+|0|989)/.test(normalDigits(value).trim()); };
     updatePrefix(status.phone);
     return el('label',{ class:'auth-labelled-field' },el('span',{ class:'fg-label' },t('authPhoneLabel')),
-        el('span',{ class:'auth-field auth-phone fg-surface fg-emphasis',dir:'ltr' },prefix,
-        el('input',{ name:'phone',value:status.phone,placeholder:'912 345 6789',type:'tel',
+        el('span',{ class:'auth-field auth-phone fg-surface fg-emphasis',dir:'ltr',
+            onclick:event=>{ if (event.target.tagName!=='INPUT') event.currentTarget.querySelector('input').focus(); } },prefix,
+        el('input',{ name:'phone',id:'signin-phone',enterkeyhint:'go',value:status.phone,placeholder:'912 345 6789',type:'tel',
             inputmode:'numeric',autocomplete:'tel',maxlength:22,required:true,
             'aria-label':t('signInTitle'),'aria-describedby':'sign-in-help',
             oninput:event => {
@@ -935,7 +947,7 @@ function requestsBadge() {
 
 async function openReferrals() {
     const panel = await makeReferralCard(api,showToast);
-    showDialog(t('inviteFriends'),panel,'sheet');
+    showDialog(t('earnXp'),panel,'sheet xp-sheet');
 }
 
 function shell() {
@@ -980,7 +992,7 @@ function shell() {
         renderTweets(main,seq);
     }
     else if (status.tab === 'contacts') renderContacts(main).catch(handle);
-    else if (status.tab === 'market') mountMarket(main,{ api,ask,notify:showToast,nfts:()=>social64.shop().catch(handle),invite:() => openReferrals().catch(handle),
+    else if (status.tab === 'market') mountMarket(main,{ api,ask,notify:showToast,nfts:(host,done)=>social64.shop(null,host,done),mine:()=>social64.mine().catch(handle),invite:() => openReferrals().catch(handle),
         settings:() => go('profile'),onEquip:result => Object.assign(status.boot.user,{ xp:result.xp,outfit:result.equipped }) });
     else if (status.tab === 'profile') {
         renderProfile(main);
@@ -1648,7 +1660,15 @@ async function openProfile(id, plot = null, expanded = false, resolved = null) {
                 panel.replaceChildren(social64.gallery(items,profile.id,()=>openProfile(profile.id,null,true).catch(handle)));
             });
         } else if (section==='overview') {
-            panel.replaceChildren(character(),pin,...(location ? [city()] : []),receivedAnswers(profile.requestAnswers) ?? '');
+            const preview=el('section',{class:'overview-gifts',hidden:true});
+            panel.replaceChildren(character(),preview,pin,...(location ? [city()] : []),receivedAnswers(profile.requestAnswers) ?? '');
+            gifts.then(items=>{
+                if (!preview.isConnected || !items.length) return;
+                preview.hidden=false;
+                preview.append(button(t('gifts')+' · '+number.format(items.length),()=>show('gifts'),
+                    {class:'text-button',icon:'gift'}),
+                    social64.gallery(items.slice(0,3),profile.id,()=>openProfile(profile.id,plot,true).catch(handle)));
+            });
         } else if (section==='music') {
             if (!musicContext) {
                 panel.replaceChildren(el('h3',{},t('profileSharedMusic')),el('p',{ class:'muted' },t('musicEmpty')));
@@ -1686,7 +1706,7 @@ async function openProfile(id, plot = null, expanded = false, resolved = null) {
         const cover = profile.cover ? 'api.php?'+new URLSearchParams({ r:'profileCover',id:profile.id,rev:profile.cover }) : 'neon-coast-cover.webp';
         const coverBar = el('div',{ class:'profile-cover-tools' },
             full ? button(t('back'),() => draw(false),{ icon:'chevronBack',iconOnly:true,class:'icon-button' }) : el('span',{}),
-            full ? el('span',{ class:'profile-cover-right' },share,options) :
+            full ? el('span',{ class:'profile-cover-right' },share) :
                 button(t('close'),closeDialog,{ icon:'close',iconOnly:true,class:'icon-button' }));
         const summary = el('section',{ class:'profile-hero' },
             el('div',{ class:'profile-hero-cover' },el('img',{ src:cover,alt:'',fetchpriority:'high' }),coverBar),
@@ -1702,8 +1722,8 @@ async function openProfile(id, plot = null, expanded = false, resolved = null) {
                     button(t('back'),() => draw(full,activeTab))),'sheet') },
                     el('span',{class:'mutual-avatars'},mutual.people.slice(0,3).map(friend=>avatar(friend))),
                     number.format(mutual.count)+' '+t('mutualFriends').toLowerCase(),icon('arrow',17)) : null,
-                profile.id!==user.id ? social64.giftButton(profile) : null,
-                featured.length || (!full && options) ? el('div',{ class:'profile-hero-actions' },...featured,!full && options ? options : null) : null));
+                profile.id!==user.id || featured.length || options ? el('div',{ class:'profile-hero-actions' },
+                    ...featured,profile.id!==user.id ? social64.giftButton(profile) : null,options) : null));
         showDialog(t('profile'),el('div',{ class:'profile-view profile-player' },summary,
             full ? el('div',{ class:'profile-body' },tabs,panel) :
                 button(t('profileFull'),() => draw(true),{ icon:'launch',class:'text-button profile-open-full' })),
@@ -2400,7 +2420,7 @@ async function openSecurity() {
 }
 
 function supportsPush() {
-    return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    return 'serviceWorker' in navigator && 'Notification' in window && ('PushManager' in window || 'pushManager' in (window.ServiceWorkerRegistration?.prototype ?? {}));
 }
 
 function pushPreference(user) {
@@ -2417,7 +2437,9 @@ function paintPushEnrollment(enabled = false) {
 }
 
 async function pushContext() {
-    const worker = await navigator.serviceWorker.getRegistration();
+    let worker = await navigator.serviceWorker.getRegistration();
+    if (!worker?.active) worker=await Promise.race([navigator.serviceWorker.ready,
+        new Promise(resolve=>setTimeout(()=>resolve(null),4500))]);
     const subscription = worker?.active ? await worker.pushManager.getSubscription() : null;
     const digest = subscription ? await crypto.subtle.digest('SHA-256',new TextEncoder().encode(subscription.endpoint)) : null;
     const endpoint = digest ? Array.from(new Uint8Array(digest),byte => byte.toString(16).padStart(2,'0')).join('') : '';
@@ -2428,14 +2450,16 @@ async function pushContext() {
 async function registerPush(user,{ worker,subscription,state }) {
     if (status.boot?.user?.id !== user || !state.key || !worker?.active) throw new Error('pushUnavailable');
     const key = Uint8Array.from(atob(state.key.replaceAll('-','+').replaceAll('_','/')),value => value.charCodeAt(0));
-    const previousKey = new Uint8Array(subscription?.options.applicationServerKey ?? 0);
-    const sameKey = !state.expired && previousKey.length === key.length && previousKey.every((value,index) => value === key[index]);
+    const previousKey = new Uint8Array(subscription?.options?.applicationServerKey ?? 0);
+    const sameKey = subscription && !state.expired && (!previousKey.length ||
+        (previousKey.length === key.length && previousKey.every((value,index) => value === key[index])));
     if (sameKey && state.matches && state.language === lang()) return;
     if (subscription && !sameKey) await subscription.unsubscribe();
     const selected = sameKey ? subscription : await worker.pushManager.subscribe({ userVisibleOnly:true,applicationServerKey:key });
     if (status.boot?.user?.id !== user) return;
-    const { endpoint,keys } = selected.toJSON();
-    await api('pushSubscription',{ enabled:true,language:lang(),subscription:{ endpoint,...keys } });
+    const {endpoint}=selected;
+    const encode=name=>base64(new Uint8Array(selected.getKey(name))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+    await api('pushSubscription',{enabled:true,language:lang(),subscription:{endpoint,p256dh:encode('p256dh'),auth:encode('auth')}});
 }
 
 function repairPush() {
@@ -2446,7 +2470,7 @@ function repairPush() {
     repairingPush = (async () => {
         const context = await pushContext();
         if (status.boot?.user?.id !== user || localStorage.getItem(pushPreference(user)) === 'off' ||
-            (!context.state.registered && localStorage.getItem(pushPreference(user)) !== 'on')) return;
+            (!context.state.registered && !context.subscription && localStorage.getItem(pushPreference(user)) !== 'on')) return;
         await registerPush(user,context);
         if (status.boot?.user?.id !== user || localStorage.getItem(pushPreference(user)) === 'off') return;
         localStorage.setItem(pushPreference(user),'on');
@@ -2483,15 +2507,20 @@ async function openNotifications() {
             if (Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted') {
                 throw new Error('pushPermission');
             }
-            await repairingPush;
-            await registerPush(user,await pushContext());
+            // Use the prepared context while the permission gesture is still active.
+            if (repairingPush) await repairingPush;
+            await registerPush(user,context);
             localStorage.setItem(pushPreference(user),'on');
             paintPushEnrollment(true);
         }
         await openNotifications();
     },'button primary');
     showDialog(t('notifications'),el('div',{ class:'stack' },
-        el('p',{ class:'muted' },t(enabled ? 'pushEnabledCopy' : 'pushDisabledCopy')),switchPush),'sheet');
+        el('p',{ class:'muted' },t(enabled ? 'pushEnabledCopy' : 'pushDisabledCopy')),
+        enabled ? actionButton('pushTest',async()=>{
+            await api('pushTest',{});
+            showToast(t('pushQueued'));
+        }) : null,switchPush),'sheet');
 }
 
 async function openPushTarget(hash = location.hash) {
@@ -3261,11 +3290,11 @@ function updateRooms() {
         const picture = channel.localAvatar || channel.revision ? el('img',{ class:'avatar',alt:'',
             src:channel.localAvatar || 'api.php?'+new URLSearchParams({ r:'channelAsset',id:channel.id,type:'avatar',rev:channel.revision }) }) :
             el('span',{ class:'avatar channel-default' },icon('broadcast',22));
-        rows.push(el('button',{ type:'button',class:'room-row channel-room-row'+(channelSurface?.id===channel.id ? ' current' : ''),'data-chat-key':key,
+        rows.push(roomPanels.channelActions(el('button',{ type:'button',class:'room-row channel-room-row'+(channelSurface?.id===channel.id ? ' current' : ''),'data-chat-key':key,
             'data-signature':signature,onclick:() => roomPanels.channelPanel(channel.id).catch(handle) },
             picture,el('span',{ class:'room-summary' },el('span',{class:'room-title'},el('strong',{ dir:'auto' },channelTitle(channel))),
                 el('span',{ class:'room-detail' },el('span',{ class:'room-preview',dir:'ltr' },'@'+channel.handle),
-                    Number(channel.latest)>Number(channel.seen_post) ? el('span',{ class:'unread' },'•') : null))));
+                    Number(channel.latest)>Number(channel.seen_post) ? el('span',{ class:'unread' },'•') : null))),channel));
     }
     if (!rows.length) {
         const firstChat = !status.rooms.length && !status.channels.length && !status.filter && status.roomFilter==='allChats';
@@ -3484,8 +3513,7 @@ function openRoomMenu(room,row,contact) {
     const preview = el('section',{ class:'room-peek' },
         el('div',{ class:'room-peek-heading' },avatar(room),
             el('div',{ class:'room-peek-person' },el('strong',{dir:'auto'},titleOf(room),badge(room)),
-                el('small',{},room.peer ? seenLabel(room.last_seen,Boolean(Number(room.online))) : groupPresence(room))),
-            badge(room)),
+                el('small',{},room.peer ? seenLabel(room.last_seen,Boolean(Number(room.online))) : groupPresence(room)))),
         transcript);
     applyChatTheme(preview,room.theme);
     const panel = el('div',{ class:'message-context-panel room-context-panel','data-side':'end',tabindex:-1,autofocus:true },
@@ -3773,7 +3801,7 @@ function updateStage() {
         button(t('copyMessage'),copySelection,{ class:'button selection-copy',icon:'file' }),
         button(t('forward'),forwardSelection,{ class:'button selection-forward',icon:'replyArrow' }));
     stage.replaceChildren(header,selection,messages,latest,closed || !writable ?
-        el('div',{ class:'group-closed' },t(closed ? 'groupClosed' : room.peer ? 'directUnavailable' : 'groupRestricted')) : composer(room.id),
+        el('div',{ class:'group-closed' },t(closed ? 'groupClosed' : room.peer ? 'directUnavailable' : 'groupRestricted')) : composer(room.id,Boolean(room.peer)),
     selectionActions);
     for (const entry of textOutbox.values()) {
         if (entry.room === room.id) list.append(outboxMessage(entry));
@@ -4720,7 +4748,7 @@ function openAttachment(room,gifs) {
     restore();
 }
 
-function composer(room) {
+function composer(room,allowVoice) {
     const input = el('textarea',{ rows:1, maxlength:4000,value:textDrafts.get(room) ?? '', placeholder:t('messagePlaceholder'),'aria-label':t('compose'),dir:'auto' });
     const reply = el('div',{ class:'reply-draft',id:'reply-draft',hidden:true });
     const cameraPicker = el('input',{ type:'file',accept:'image/*,video/*',class:'sr-only',tabindex:-1 });
@@ -4800,7 +4828,7 @@ function composer(room) {
             button(t('attachment'),() => openAttachment(room,() => toggleTray('gifs')),{ class:'icon-button composer-attach',icon:'clip',iconOnly:true }),
             input,camera,
             emojiToggle,
-            cameraPicker)),voice,send);
+            cameraPicker)),allowVoice ? voice : null,send);
     input.addEventListener('keydown',event => {
         if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && matchMedia('(pointer: fine)').matches) {
             event.preventDefault();
@@ -4808,7 +4836,7 @@ function composer(room) {
         }
     });
     async function startVoice() {
-        if (recording || voice.disabled) return;
+        if (!allowVoice || recording || voice.disabled) return;
         voice.disabled = true;
         try {
             const draft = await captureVoice({
@@ -5397,9 +5425,9 @@ function replyToMessage(item,payload,room) {
     document.querySelector('.composer textarea')?.focus({ preventScroll:true });
 }
 
-async function chooseForward(summary,send) {
+async function chooseForward(summary,send,directOnly=false) {
     const { rooms } = await api('rooms');
-    const targets = rooms.filter(room => !Number(room.closed) && Boolean(Number(room.writable ?? 1)));
+    const targets = rooms.filter(room => (!directOnly || room.peer) && !Number(room.closed) && Boolean(Number(room.writable ?? 1)));
     if (!targets.length) return showToast(t('noChats'));
     const destination = el('select',{ name:'room','aria-label':t('forwardTo'),required:true },
         el('option',{ value:'',disabled:true,selected:true },t('forwardTo')),
@@ -5430,7 +5458,7 @@ async function forwardPost(channel,post) {
 }
 
 function forwardMessage(payload) {
-    return chooseForward(messageSummary(payload),room => sendForward(room,payload));
+    return chooseForward(messageSummary(payload),room => sendForward(room,payload),Boolean(payload.header.voice));
 }
 
 async function sendForward(room,payload) {
@@ -6182,6 +6210,7 @@ async function renderAdmin(main) {
             onclick:() => { adminView.section = key; render(); } },t(key)))));
     if (adminView.section === 'market') {
         const section = await makeMarketAdmin(api,form,showToast,render,result.settings);
+        section.prepend(await social64.manageCatalog(form));
         if (main.isConnected) main.append(section);
         return;
     }
@@ -6423,10 +6452,32 @@ setInterval(() => {
     }).catch(() => {});
 },22000);
 if ('serviceWorker' in navigator && window.isSecureContext) {
-    navigator.serviceWorker.register('./sw.js',{ updateViaCache:'none' }).catch(() => {});
+    let checking=false,lastCheck=0;
+    const inspect=()=>navigator.serviceWorker.controller?.postMessage({type:'release'});
+    const checkUpdate=async()=>{
+        if (checking || document.hidden || !navigator.onLine || Date.now()-lastCheck<15000) return;
+        checking=true;
+        try {
+            const worker=await navigator.serviceWorker.getRegistration();
+            if (worker) { await worker.update();lastCheck=Date.now();inspect(); }
+        } catch { /* Retry when the app returns online. */ }
+        finally { checking=false; }
+    };
+    navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(inspect).catch(()=>{});
+    navigator.serviceWorker.addEventListener('controllerchange',inspect);
+    window.addEventListener('pageshow',checkUpdate);
+    window.addEventListener('online',checkUpdate);
+    document.addEventListener('visibilitychange',()=>{
+        if (!document.hidden) {checkUpdate();repairPush();}
+    });
+    setInterval(checkUpdate,300000);
     navigator.serviceWorker.ready.then(repairPush).catch(() => {});
     window.addEventListener('online',repairPush);
     navigator.serviceWorker.addEventListener('message',event => {
+        if (event.data?.type==='release' && Number(event.data.release)>appVersion && !document.querySelector('.release-update')) {
+            // Do not reload a recording, unsent draft or sign-in form.
+            document.body.append(button(t('updateNow'),()=>location.reload(),{class:'button primary release-update'}));
+        }
         if (event.data?.type==='pushTarget' && typeof event.data.hash==='string') openPushTarget(event.data.hash).catch(handle);
     });
 }

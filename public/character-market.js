@@ -18,18 +18,35 @@ function skinImage(key,eager=false) {
     return el('img',{ src:imageUrl('marketSkinImage',{ id:key }),alt:'',decoding:'async',loading:eager ? 'eager' : 'lazy' });
 }
 
-export function mountMarket(main,{ api,ask,notify,onEquip,invite,settings,nfts }) {
+export function mountMarket(main,{ api,ask,notify,onEquip,invite,settings,nfts,mine }) {
     const balance = el('strong',{ class:'market-balance','aria-live':'polite' },t('loading'));
     const grid = el('div',{ class:'market-grid' });
-    const headline = el('header',{ class:'market-header' },el('h1',{},t('market')),
-        button(t('marketOwned'),() => { view = 'owned'; page = 0; load(); },{ icon:'market' }));
+    const owned=button(t('marketOwned'),() => { view='owned';page=0;load(); },{icon:'market'});
+    const headline=el('header',{class:'market-header'},el('h1',{},t('market')),owned);
+    const collection=button(t('myNfts'),mine,{icon:'gift'});
     const wallet = el('div',{ class:'market-wallet' },el('div',{},balance,el('span',{},t('xpBalance'))),
         button(t('earnXp'),invite,{ class:'button primary',icon:'plus' }));
     const shelf = el('div',{ class:'market-filters','aria-label':t('marketFilters') });
     const nav = el('div',{ class:'market-pagination' });
     const defaultCard = el('section',{ class:'market-current' });
     const resultLine = el('p',{ class:'form-error','aria-live':'polite' });
-    const layout = el('div',{ class:'market-page' },headline,wallet,button(t('nftStore'),nfts,{class:'button nft-entry',icon:'gift'}),defaultCard,shelf,resultLine,grid,nav);
+    const characters=el('div',{class:'market-section'},defaultCard,shelf,resultLine,grid,nav);
+    const catalog=el('div',{class:'market-section',hidden:true});
+    const tabs=el('div',{class:'store-tabs',role:'group','aria-label':t('market')},
+        button(t('charactersStore'),()=>select(false),{icon:'market'}),
+        button(t('nftStore'),()=>select(true),{icon:'gift',class:'button nft-entry'}));
+    const layout=el('div',{class:'market-page'},headline,wallet,tabs,characters,catalog);
+    function select(isNft) {
+        characters.hidden=isNft;
+        catalog.hidden=!isNft;
+        [...tabs.children].forEach((tab,i)=>tab.setAttribute('aria-pressed',String(Boolean(i)===isNft)));
+        headline.lastElementChild.replaceWith(isNft?collection:owned);
+        if (!isNft) return load();
+        ++loading;
+        const host=el('div',{class:'market-catalog'},t('loading'));
+        catalog.replaceChildren(host);
+        nfts(host,()=>select(true)).catch(error=>host.replaceChildren(errorText(error),button(t('retry'),()=>select(true))));
+    }
     main.replaceChildren(layout);
     let view = 'all', page = 0, loading = 0, updating = false;
 
@@ -98,7 +115,7 @@ export function mountMarket(main,{ api,ask,notify,onEquip,invite,settings,nfts }
         } finally { if (revision === loading) grid.removeAttribute('aria-busy'); }
     }
 
-    load();
+    select(false);
 }
 
 export async function makeMarketAdmin(api,form,notify,reload,settings) {

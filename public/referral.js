@@ -1,5 +1,5 @@
 import { t,lang } from './i18n.js?v=33';
-import { button,el,field } from './ui.js?v=33';
+import { button,el,field,icon } from './ui.js?v=33';
 
 const storage = 'gap-registration-referral';
 const pattern = /^[a-f0-9]{56}$/;
@@ -56,18 +56,23 @@ export async function makeReferralCard(api,notify) {
             await navigator.clipboard.writeText(share.href);
             notify(t('copied'));
         } catch { link.focus(); link.select(); }
-    },{ class:'button primary' });
+    },{ class:'button primary',icon:'copy' });
     const format = new Intl.NumberFormat(lang());
     const range = info.minimum === info.maximum ? format.format(info.minimum) :
         format.format(info.minimum)+'–'+format.format(info.maximum);
     return el('section',{ class:'stack referral-card' },
-        el('p',{},t('referralExplainer').replace('{xp}',range)),
-        el('dl',{ class:'stats' },
+        el('div',{class:'reward-hero'},
+            el('div',{},el('span',{},t('xpPerFriend')),el('bdi',{dir:'ltr'},range+' XP')),
+            el('span',{class:'reward-emblem'},icon('bolt',38))),
+        el('dl',{ class:'reward-stats' },
             el('div',{},el('dt',{},t('referralCompleted')),el('dd',{},format.format(info.completed))),
             el('div',{},el('dt',{},t('referralEarned')),el('dd',{},format.format(info.earned),' XP'))),
-        link,el('div',{ class:'actions' },copy,navigator.share ? button(t('share'),async () => {
+        el('section',{class:'reward-guide'},el('h3',{},t('xpSteps')),
+            el('ol',{},['xpLinkStep','xpHomeStep','xpCreditStep'].map((key,index)=>
+                el('li',{},el('span',{},format.format(index+1)),t(key))))),
+        el('label',{class:'field'},el('span',{},t('inviteLink')),link),el('div',{ class:'actions' },copy,navigator.share ? button(t('share'),async () => {
             try { await navigator.share({ title:t('inviteFriends'),url:share.href }); }
             catch (error) { if (error.name !== 'AbortError') { link.focus(); link.select(); } }
-        }) : null));
+        },{icon:'share'}) : null));
 }
 

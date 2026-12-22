@@ -7,11 +7,11 @@
 <p align="center">A city of conversations.</p>
 <p align="center"><a href="https://teenista.me/">Official website</a> · <a href="https://github.com/Teenista/teenista-client/issues">Issues & ideas</a> · <a href="CONTRIBUTING.md">Contribute</a> · <a href="LICENSE">GPLv3</a></p>
 
-Teenista is an installable web client for messaging, communities, and interactive city exploration. This repository provides the JavaScript, HTML, and CSS client source from release 64, together with a local development preview.
+Teenista is an installable web client for messaging, communities, and interactive city exploration. This repository provides the JavaScript, HTML, and CSS client source from release 65, together with a local development preview.
 
 The production server, database, deployment configuration, original brand artwork, and user data are operated separately by the project owner. The public development build uses neutral placeholder artwork and a loopback-only fixture server.
 
-Release 64 adds channel post actions, rank indicators, XP gifts and map venues. The signed-in views require the corresponding server APIs and the owner's WebP asset catalog. The local preview only provides the unsigned landing page. The service worker builds a notification preview on the receiving device when keys are available. New device IDs are accepted on first use, and a different key for a known device ID is rejected.
+Release 65 unifies character and NFT shopping, previews gifts on profiles, adds channel leave and owner deletion actions, and brings replies, reactions and editing to map venues. Private groups use the chat composer without voice recording. Installed clients check for updates on resume and can request a test notification. The signed-in views require the corresponding server APIs and the owner's WebP asset catalog. The local preview only provides the unsigned landing page. The service worker builds a notification preview on the receiving device when keys are available. New device IDs are accepted on first use, and a different key for a known device ID is rejected.
 
 ## Getting started
 

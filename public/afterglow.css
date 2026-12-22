@@ -650,7 +650,7 @@ html[data-ag]:lang(fa) { font-family: var(--ag-fa); }
 
 /* Feed chrome covers the scroll padding, including the space above the title. */
 [data-ag] .tweet-page .tweet-top {
-    position:sticky; top:0; isolation:isolate; z-index:6; padding-block:10px 14px;
+    position:sticky; top:0; isolation:isolate; z-index:6; padding-block:0 14px;
     margin-inline:-16px; padding-inline:16px; -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px);
     background:transparent; border:0;
 }
@@ -662,7 +662,7 @@ html[data-ag]:lang(fa) { font-family: var(--ag-fa); }
 }
 [data-ag] .tweet-main.is-scrolled .tweet-top {background:none;box-shadow:none}
 [data-ag] .identity-rank {
-    display:inline-block; width:1.37em; height:1.37em; min-width:18px; min-height:18px; max-width:32px; max-height:32px;
+    display:inline-block; width:1.14em; height:1.14em; min-width:14px; min-height:14px; max-width:24px; max-height:24px;
     object-fit:contain; vertical-align:middle; margin-inline:4px 2px; flex:none;
 }
 [data-ag] .chat-identity .identity-rank { margin-inline:1px; }
@@ -707,7 +707,7 @@ html[data-ag]:lang(fa) { font-family: var(--ag-fa); }
 [data-ag] .gift-detail :is(.button,.gift-facts) { width:100%; }
 [data-ag] .gift-by button { padding:8px 3px; border:0; background:none; font-weight:700; color:#75bdff; cursor:pointer; }
 [data-ag] .gift-empty { padding:30px 10px; text-align:center; }
-[data-ag] .app-shell .market-page .button.nft-entry,[data-ag] #dialog.profile-sheet .button.send-gift {
+[data-ag] #dialog.profile-sheet .button.send-gift {
     min-height:44px; background:linear-gradient(112deg,#7244c2,#934899); color:#fff; border:1px solid #ffffff28;
 }
 [data-ag] .profile-tabs { overflow-x:auto; scrollbar-width:none; }
@@ -715,7 +715,7 @@ html[data-ag]:lang(fa) { font-family: var(--ag-fa); }
 [data-ag] .profile-hero-avatar-line:has(.gift-halo) { position:relative; display:grid; justify-items:center; justify-content:center; }
 [data-ag] .gift-halo { pointer-events:none; position:absolute; inset:0; height:108px; direction:ltr; }
 [data-ag] .gift-halo button { position:absolute; width:38px; height:38px; padding:1px; background:none; border:0; cursor:pointer; pointer-events:auto; }
-[data-ag] .gift-halo img { width:100%; height:100%; object-fit:contain; transform:rotate(var(--tilt)); filter:drop-shadow(0 3px 6px #08011455); }
+[data-ag] .gift-halo img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; transform:rotate(var(--tilt)); filter:drop-shadow(0 3px 6px #08011455); }
 .gift-halo button:nth-child(1) { left:calc(50% - 111px); top:-6px; }
 .gift-halo button:nth-child(2) { right:calc(50% - 111px); top:-12px; }
 .gift-halo button:nth-child(3) { left:calc(50% - 105px); top:64px; }
@@ -724,7 +724,7 @@ html[data-ag]:lang(fa) { font-family: var(--ag-fa); }
 .gift-halo button:nth-child(6) { right:calc(50% - 143px); top:23px; }
 @media(prefers-reduced-motion:no-preference){
     .gift-halo button { animation:float-gift 3.6s ease-in-out infinite alternate; }
-    @keyframes float-gift { from { translate:0 -4px;rotate:-4deg } to { translate:0 5px;rotate:5deg } }
+    @keyframes float-gift { from { translate:0 -2px;rotate:-1deg } to { translate:0 2px;rotate:1deg } }
 }
 
 [data-kind=disco]{--venue:#bd74ff}
@@ -777,3 +777,108 @@ html[data-ag]:lang(fa) { font-family: var(--ag-fa); }
     [data-ag] .tweet-page .tweet-top { -webkit-backdrop-filter:none; backdrop-filter:none; }
     [data-ag] .tweet-page .tweet-top::before { background:#131125; }
 }
+
+/* Shared page titles and actions */
+[data-ag] .app-shell .app-main :is(.heading-line,.view-heading,.tweet-heading,.market-header) {
+    display:flex; flex-flow:row nowrap; gap:8px; align-items:center; justify-content:space-between;
+    margin:0; padding:0; min-height:44px;
+}
+[data-ag] .app-shell .app-main :is(.heading-line,.view-heading,.tweet-heading,.market-header) h1 {
+    flex:1; margin:0; padding:0; font-size:clamp(21px,6.8vw,28px); line-height:1.35;
+}
+[data-ag] .app-shell .app-main :is(.view-heading,.tweet-heading,.market-header) > button {
+    min-height:44px; border-radius:22px; font-size:13px; white-space:nowrap; gap:6px;
+}
+[data-ag] .app-shell .app-main :is(.view-heading,.tweet-heading,.market-header) > button:not(.icon-button) {
+    display:inline-flex; padding-inline:13px; align-items:center; justify-content:center;
+}
+[data-ag] .auth-form .auth-field input {
+    position:relative; z-index:1; pointer-events:auto; -webkit-user-select:text; user-select:text;
+    touch-action:manipulation; -webkit-appearance:none;
+}
+[data-ag] .auth-phone { cursor:text; }
+[data-ag] .release-update { position:fixed; inset-block-start:max(12px,var(--safe-top)); inset-inline:0;
+    margin:auto; width:max-content; max-width:90%; z-index:1000; box-shadow:var(--ag-elev); }
+[data-ag] .ranked-name { display:inline-flex; vertical-align:middle; align-items:center; max-width:100%; min-width:0; unicode-bidi:isolate; }
+[data-ag] .ranked-name bdi { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+[data-ag] .ranked-name .identity-rank { margin-inline:4px 0; flex:none; }
+[data-ag] .gift-halo .gift-glow { filter:blur(6px) saturate(1.65); opacity:.8; pointer-events:none; transform:rotate(var(--tilt)) scale(1.12); }
+[data-ag] #dialog.profile-sheet .profile-hero-actions { display:flex; flex-wrap:nowrap; align-items:stretch; gap:7px; }
+[data-ag] #dialog.profile-sheet .profile-hero-actions > :is(.button,.icon-button) {
+    display:inline-flex; align-items:center; justify-content:center; gap:5px; margin:0; min-height:44px; height:44px;
+    padding:0 6px; border-radius:16px; font-size:clamp(11px,3.45vw,14px); white-space:nowrap;
+}
+[data-ag] #dialog.profile-sheet .profile-hero-actions .icon-button { flex:0 0 44px; }
+[data-ag] #dialog.profile-sheet .profile-hero-actions svg { width:18px; height:18px; }
+[data-ag] #dialog.profile-sheet .profile-body .profile-tabs {
+    width:100%; display:grid; grid-template-columns:1.28fr .85fr .9fr 1fr 1fr; gap:2px; padding:4px;
+    border-radius:16px; overflow:visible;
+}
+[data-ag] #dialog.profile-sheet .profile-body .profile-tabs button {
+    padding:0 1px; font-size:clamp(11px,3.25vw,14px); min-height:40px; line-height:1.4; white-space:normal;
+    border-radius:12px; border:0;
+}
+[data-ag] .overview-gifts>.text-button { display:flex; gap:6px; align-items:center; margin-block-end:9px; font-weight:700; }
+[data-ag] .market-section { min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+[data-ag] .market-page [hidden],[data-ag] .overview-gifts[hidden] {display:none}
+[data-ag] .app-shell .store-tabs { display:flex; gap:4px; background:#ffffff0a; border:1px solid var(--ag-rule); padding:4px; border-radius:19px; }
+[data-ag] .app-shell #main .store-tabs .button { flex:1; border:0; box-shadow:none; background:none; color:var(--ag-sub); padding-inline:6px; border-radius:15px; font-size:14px; }
+[data-ag] .app-shell #main .store-tabs .button[aria-pressed=true] { background:var(--ag-selected); color:#fff; box-shadow:inset 0 0 0 1px #e0ceff29; }
+[data-ag] .market-catalog .gifts-grid { grid-template-columns:repeat(auto-fill,minmax(min(135px,30%),1fr)); gap:10px; }
+[data-ag] .market-catalog .search-box input { box-shadow:none; border:none; background:none; }
+[data-ag] .market-page .market-wallet { justify-content:space-between; padding:16px; background:radial-gradient(ellipse at 0 0,#7455bd60,transparent 80%),var(--ag-tile); }
+[data-ag] .market-balance { color:var(--ag-mint); font-size:19px; direction:ltr; }
+[data-ag] .catalog-editor img { width:94px; height:94px; justify-self:center; object-fit:contain; }
+[data-ag] #dialog.xp-sheet { width:min(460px,100%); max-height:92dvh; padding:20px 18px max(22px,var(--safe-bottom)); }
+[data-ag] .referral-card { gap:16px; }
+[data-ag] .reward-hero {
+    display:flex; align-items:center; justify-content:space-between; padding:22px 18px; gap:12px;
+    border-radius:24px; border:1px solid #dcc9ff38; isolation:isolate; position:relative; overflow:hidden;
+    background:radial-gradient(ellipse at 80% 0,#9c69f280,transparent 70%),linear-gradient(140deg,#432479,#271947 75%);
+}
+[data-ag] .reward-hero::before { content:''; position:absolute; inset:0; z-index:-1; opacity:.45;
+    background:radial-gradient(#ecd9ff70 1px,transparent 1.2px) 0 0/16px 16px; mask-image:linear-gradient(130deg,transparent,#000); }
+[data-ag] .reward-hero div { color:#e7d9ff; font-size:14px; min-width:0; }
+[data-ag] .reward-hero bdi { display:block; color:white; margin-top:6px; font-size:clamp(21px,6vw,30px); font-weight:700; overflow-wrap:anywhere; }
+[data-ag] .reward-emblem { display:grid; place-items:center; flex:none; width:62px; height:62px; color:#48216b;
+    background:linear-gradient(140deg,#fff4bb,#ffb255); border:3px solid #ffe8a8; border-radius:50%; transform:rotate(12deg);
+    box-shadow:0 4px #c07444,0 0 0 10px #efc8ff12,0 0 0 21px #efc8ff0b,0 0 40px #f2a54e61; }
+[data-ag] .reward-stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0; }
+[data-ag] .reward-stats div { padding:14px; border-radius:18px; border:1px solid var(--ag-rule); background:var(--ag-tile); }
+[data-ag] .reward-stats dt { font-size:13px; color:var(--ag-sub); }
+[data-ag] .reward-stats dd { margin:6px 0 0; font-weight:700; color:var(--ag-mint); font-size:18px; }
+[data-ag] .reward-guide h3 { font-size:16px; margin:0; }
+[data-ag] .reward-guide ol { list-style:none; padding:0; margin:12px 0 0; display:grid; gap:10px; }
+[data-ag] .reward-guide li { display:flex; align-items:center; gap:10px; font-size:13px; color:#e3ddef; }
+[data-ag] .reward-guide li span { display:grid; place-items:center; background:#b790ff1c; border-radius:50%; width:26px; height:26px; flex:none; color:var(--ag-violet); }
+[data-ag] .referral-card .actions button {flex:1}
+[data-ag] :is(.channel-room-row,.channel-list-row,.channel-conversation .chat-person,.venue-bubble) {
+    -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; touch-action:pan-y pinch-zoom;
+}
+[data-ag] .chat-stage[data-kind=group] .message.group-from { overflow:visible; margin-inline-start:44px; max-width:min(calc(100% - 48px),36rem); }
+[data-ag] .chat-stage[data-kind=group]:not([data-selecting]) .group-msg-avatar {
+    display:grid; place-items:center; inset-inline-start:-44px; width:36px; height:36px; inset-block-end:0; cursor:pointer;
+}
+[data-ag] .chat-stage[data-kind=group] .group-msg-avatar .avatar { width:36px; height:36px; }
+[data-ag] .chat-stage[data-kind=group] .sender { display:block; font-size:13px; line-height:1.45; margin-bottom:3px; }
+@media (max-width:370px) {
+    [data-ag] #dialog.profile-sheet .profile-hero-actions .button svg {display:none}
+    [data-ag] .app-shell .app-main :is(.view-heading,.tweet-heading,.market-header) > button:not(.icon-button) {padding-inline:9px; font-size:12px}
+}
+
+[data-ag] .venue-line { display:flex; align-items:flex-end; gap:8px; }
+[data-ag] .venue-line.own { justify-content:flex-end; }
+[data-ag] .venue-line .venue-bubble { align-self:auto; max-width:min(85%,calc(100% - 44px)); min-width:0; }
+[data-ag] .venue-avatar { background:none; border:0; padding:0; cursor:pointer; }
+[data-ag] .venue-avatar .avatar { width:36px; height:36px; }
+[data-ag] .venue-bubble blockquote { border-inline-start:3px solid var(--venue); margin:3px 0; padding:5px 8px; border-radius:6px; background:#120e253d; font-size:12px; overflow-wrap:anywhere; }
+[data-ag] .venue-bubble .reaction-chip { border-radius:15px; padding:4px 8px; color:white; background:#ffffff14; }
+[data-ag] .venue-bubble .reaction-chip.mine { background:#a58bff55; }
+[data-ag] .venue-draft,[data-ag] .venue-options { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px; padding:6px 12px; }
+[data-ag] :is(.venue-draft,.venue-context,.venue-emoji) { background:#191529; border-top:1px solid var(--ag-rule); }
+[data-ag] .venue-draft>div { min-width:0; flex:1; font-size:13px; }
+[data-ag] .venue-draft strong { color:var(--venue); }
+[data-ag] .venue-options .text-button { gap:5px; font-size:13px; }
+[data-ag] .venue-emoji { height:min(310px,40dvh); overflow:auto; padding:10px 12px max(10px,var(--safe-bottom)); }
+[data-ag] .venue-emoji .emoji-picker-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(36px,1fr)); }
+[data-ag] .venue-composer .emoji-toggle { background:transparent; color:var(--venue); }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 
-async function preview({item,locked=false,fail=false}={}) {
+async function preview({item,locked=false,fail=false,kind="message"}={}) {
     let shown;
     const context = {
         importScripts() {},
@@ -16,7 +16,7 @@ async function preview({item,locked=false,fail=false}={}) {
                 decrypt:async()=>({header:{type:'text',text:'Hi  there'}}),
             },
         },
-        URL,URLSearchParams,AbortSignal,
+        URL,URLSearchParams,AbortSignal,setTimeout,clearTimeout,
         fetch:async (url,opts)=>{
             if (fail) throw Error('unavailable');
             assert.equal(opts.cache,'no-store');
@@ -27,8 +27,8 @@ async function preview({item,locked=false,fail=false}={}) {
     const source=await readFile(new URL('../public/sw.js',import.meta.url),'utf8');
     runInNewContext(source,context);
     const room='a'.repeat(32);
-    await context.displayPush({room,seq:2,kind:'message'});
-    assert.equal(shown.data.hash,'#gap-chat='+room);
+    await context.displayPush({room,seq:2,kind});
+    assert.equal(shown.data.hash,kind==='test'?'#gap-chats':'#gap-chat='+room);
     return shown;
 }
 
@@ -44,4 +44,10 @@ test('unavailable previews disclose no message content',async()=>{
         const shown=await preview(data);
         assert.equal(shown.body,'New message');
     }
+});
+
+test('the device test notification needs no chat or message content',async()=>{
+    const result=await preview({kind:'test',fail:true});
+    assert.equal(result.body,'Test notification');
+    assert.equal(result.tag,'gap-test');
 });

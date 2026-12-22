@@ -1,20 +1,20 @@
-importScripts('./push-crypto-v64.js');
+importScripts('./push-crypto-v65.js');
 const {localRead,verifyDevices,decrypt} = self.pushCrypto;
-const release = '64';
+const release = '65';
 const cacheName = 'gap-shell-v'+release;
-const shell = ['./social64-v64.js','./','./app-v64.js','./crypto-v64.js','./gif-v64.js','./i18n-v64.js','./ui-v64.js','./style.css','./manifest.php',
-    './conversation.css','./community.css','./avatar-editor-v64.js','./promenade.svg','./teenista-logo.ico','./teenista-logo-192.png',
-    './teenista-logo-512.png','./teenista-logo-maskable.png','./teenista-logo-touch.png','./voice-v64.js','./playback-v64.js','./updates.css','./chat-updates.css',
-    './city-characters-v64.js','./city-explorer-v64.js','./story-interactions-v64.js','./city-updates.css','./mobile-polish.css','./media-studio-v64.js',
-    './character-market-v64.js','./character-market.css','./map-motion-v64.js','./referral-v64.js','./mobile-layout.css',
-    './media-transfer-v64.js','./chat-media.css','./teenista-theme.css','./primary-nav-v64.js','./primary-nav.css',
-    './neon-coast.css','./neon-coast-cover.webp','./music-v64.js','./music-storage-v64.js','./music.css','./fluid-glass.css','./sign-in.css',
-    './teenista-logo-transparent.png','./auth-city-art.webp','./afterglow-v64.css','./afterglow-mark.png',
+const shell = ['./social64-v65.js','./','./app-v65.js','./crypto-v65.js','./gif-v65.js','./i18n-v65.js','./ui-v65.js','./style.css','./manifest.php',
+    './conversation.css','./community.css','./avatar-editor-v65.js','./promenade.svg','./teenista-logo.ico','./teenista-logo-192.png',
+    './teenista-logo-512.png','./teenista-logo-maskable.png','./teenista-logo-touch.png','./voice-v65.js','./playback-v65.js','./updates.css','./chat-updates.css',
+    './city-characters-v65.js','./city-explorer-v65.js','./story-interactions-v65.js','./city-updates.css','./mobile-polish.css','./media-studio-v65.js',
+    './character-market-v65.js','./character-market.css','./map-motion-v65.js','./referral-v65.js','./mobile-layout.css',
+    './media-transfer-v65.js','./chat-media.css','./teenista-theme.css','./primary-nav-v65.js','./primary-nav.css',
+    './neon-coast.css','./neon-coast-cover.webp','./music-v65.js','./music-storage-v65.js','./music.css','./fluid-glass.css','./sign-in.css',
+    './teenista-logo-transparent.png','./auth-city-art.webp','./afterglow-v65.css','./afterglow-mark.png',
     './fonts/Inter-400.woff2','./fonts/Inter-700.woff2',
-    './community-rooms.css','./interface.css','./room-panels-v64.js','./direct-night.webp','./Vazirmatn.woff2',
-    './chat-header-v64.js','./chat-motion.css','./app-layout.css','./conversation-motion.css','./message-tools.css','./message-menu-v64.js','./chat-surfaces.css',
-    './media-cache-v64.js','./refinements.css','./offline-store-v64.js','./offline-view-v64.js','./offline-sync-v64.js','./offline-channels.css',
-    './sticker-packs-v64.js','./sticker-packs.css','./emoji-picker-v64.js','./emoji-art-v64.js','./emoji-appearance-v64.js','./emoji-catalog-v64.js','./vendor/fflate-0.8.2.js'];
+    './community-rooms.css','./interface.css','./room-panels-v65.js','./direct-night.webp','./Vazirmatn.woff2',
+    './chat-header-v65.js','./chat-motion.css','./app-layout.css','./conversation-motion.css','./message-tools.css','./message-menu-v65.js','./chat-surfaces.css',
+    './media-cache-v65.js','./refinements.css','./offline-store-v65.js','./offline-view-v65.js','./offline-sync-v65.js','./offline-channels.css',
+    './sticker-packs-v65.js','./sticker-packs.css','./emoji-picker-v65.js','./emoji-art-v65.js','./emoji-appearance-v65.js','./emoji-catalog-v65.js','./vendor/fflate-0.8.2.js'];
 // The SVG is immutable and independent of the app shell. Shell upgrades
 // never delete this cache, so it remains available without the network.
 const mapPath = './Teenista-Afterglow.svg';
@@ -47,13 +47,16 @@ async function installedMap() {
 }
 
 self.addEventListener('message',event => {
+    if (event.data?.type==='release') event.source?.postMessage({type:'release',release});
     if (event.data?.type==='prepareMap') event.waitUntil(installedMap().catch(() => {}));
 });
 
 self.addEventListener('install', event => event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
     try {
-        await Promise.all([installedMap(),cache.addAll(shell.map(path => new Request(new URL(path,self.registration.scope),{ cache:'reload' })))]);
+        await cache.addAll(shell.map(path => new Request(new URL(path,self.registration.scope),{ cache:'no-store' })));
+        // A transient map failure must not disable messaging or push enrollment.
+        await installedMap().catch(()=>{});
         // A deployment may still be copying files. Never activate a shell
         // whose HTML and immutable entry module belong to different releases.
         const entry = await cache.match(new URL('./',self.registration.scope));
@@ -61,7 +64,8 @@ self.addEventListener('install', event => event.waitUntil((async () => {
             throw new Error('Incomplete Teenista release '+release);
         }
         const emojiData = new URL('./emoji-data.js?v=54',self.registration.scope);
-        const savedEmoji = await caches.match(emojiData.href,{ cacheName:'gap-shell-v63' }) ??
+        const savedEmoji = await caches.match(emojiData.href,{ cacheName:'gap-shell-v64' }) ??
+            await caches.match(emojiData.href,{ cacheName:'gap-shell-v63' }) ??
             await caches.match(emojiData.href,{ cacheName:'gap-shell-v62' }) ??
             await caches.match(emojiData.href,{ cacheName:'gap-shell-v61' }) ??
             await caches.match(emojiData.href,{ cacheName:'gap-shell-v60' }) ??
@@ -83,6 +87,7 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
         if (key.startsWith('gap-shell-') && key !== cacheName) await caches.delete(key);
     }
     await self.clients.claim();
+    for (const client of await self.clients.matchAll({type:'window'})) client.postMessage({type:'release',release});
 })()));
 self.addEventListener('fetch', event => {
     const url = new URL(event.request.url);
@@ -111,8 +116,15 @@ self.addEventListener('fetch', event => {
     event.respondWith((async () => {
         const cache = await caches.open(cacheName);
         const saved = await cache.match(new URL(navigation ? './' : path,self.registration.scope));
-        // A cached navigation and its entire module graph come from the same
-        // completed installation. The browser independently checks sw.js.
+        if (navigation) {
+            // Check the online entry even on a warm home-screen launch. Keep the
+            // last complete shell for offline, partial or failed deployments.
+            try {
+                const response=await fetch(event.request,{cache:'no-store',signal:AbortSignal.timeout(3500)});
+                if (response.ok && /app-v(\d+)\.js\?v=\1/.test(await response.clone().text())) return response;
+            } catch {}
+            return saved ?? Response.error();
+        }
         if (saved && path !== './manifest.php') return saved;
         try {
             const response = await fetch(event.request,{ cache:'no-store' });
@@ -129,12 +141,17 @@ self.addEventListener('push',event => {
 
 async function displayPush(data) {
     const fa = data.language==='fa';
+    if (data.kind==='test') return self.registration.showNotification('Teenista',{
+        body:fa?'اعلان آزمایشی':'Test notification',icon:'./teenista-logo-192.png',tag:'gap-test',data:{hash:'#gap-chats'}
+    });
     const request = data.kind==='request';
     const room = /^[a-f0-9]{32}$/.test(data.room ?? '') ? data.room : null;
     const hash = request ? '#gap-requests' : room ? '#gap-chat='+room : '#gap-chats';
     let title = 'Teenista', icon = './teenista-logo-192.png';
     let body = request ? (fa ? 'درخواست دوستی جدید' : 'New friend request') : (fa ? 'پیام جدید' : 'New message');
     if (!request && room && data.seq) {
+        // Bound the entire preview, including device storage, before showing fallback.
+        const preview=async()=>{
         try {
             const response = await fetch('./api.php?'+new URLSearchParams({r:'pushPreview',room,seq:data.seq}),
                 {cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(4000)});
@@ -154,6 +171,8 @@ async function displayPush(data) {
                 }
             }
         } catch { /* Offline or locked device. Never ask the sender for plaintext. */ }
+        };
+        await Promise.race([preview(),new Promise(resolve=>setTimeout(resolve,2200))]);
     }
     return self.registration.showNotification(title,{body,icon,badge:'./teenista-logo-192.png',
         tag:request ? 'gap-request' : room ? 'gap-message-'+room : 'gap-message',renotify:!request,data:{hash}});

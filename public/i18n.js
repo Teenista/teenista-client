@@ -1,4 +1,23 @@
 const strings = `
+channelDelete|Delete channel|حذف کانال
+channelDeleteHelp|All posts and comments will be permanently deleted for everyone.|همهٔ پست‌ها و نظرات کانال برای همه و برای همیشه حذف می‌شوند.
+channelLeftHelp|You will stop receiving posts from this channel.|دیگر پست‌های این کانال را دریافت نمی‌کنی.
+catalogChanged|This listing changed. Reopen the store to see the current price.|مشخصات این آیتم تغییر کرده. فروشگاه را دوباره باز کن.
+catalogAdmin|Manage NFTs|مدیریت NFT
+catalogPrice|Price in XP|قیمت به XP
+catalogRestore|Restore to store|بازگردانی به فروشگاه
+catalogRemove|Remove from store|حذف از فروشگاه
+catalogRemoveHelp|Previous purchases and gifts will be kept.|خریدها و هدیه‌های قبلی حفظ می‌شوند.
+charactersStore|Characters|کاراکترها
+xpPerFriend|Reward per friend|پاداش هر دعوت موفق
+xpSteps|How it works|مراحل دریافت پاداش
+xpLinkStep|Share your personal invite link.|لینک اختصاصی‌ات را برای دوستت بفرست.
+xpHomeStep|Your friend signs up and picks a home.|دوستت از طریق لینک ثبت‌نام می‌کند و خانه می‌گیرد.
+xpCreditStep|XP goes straight to your balance.|امتیاز به موجودی‌ات اضافه می‌شود.
+updateNow|Update Teenista|به‌روزرسانی تینستا
+pushTest|Send test notification|ارسال اعلان آزمایشی
+pushQueued|Test queued for this device.|اعلان آزمایشی برای این دستگاه در صف قرار گرفت.
+testMessage|Test notification|اعلان آزمایشی
 tweetPublicPlace|Public city landmark|مکان عمومی شهر
 tweetNoPlace|No location|بدون مکان
 tweetAddPhoto|Add photo|افزودن عکس
@@ -127,7 +146,7 @@ confirmRevoke|This link will stop working.|با لغو لینک، دیگر کس�
 verifiedChannel|Verified channel|کانال تأییدشده
 channelSubscribe|Subscribe|عضویت
 channelJoined|Subscriber joined|عضو جدید
-channelLeft|Unsubscribe|لغو عضویت
+channelLeft|Leave channel|خروج از کانال
 channelPublished|Post created|پست ایجاد شد
 channelPostRemoved|Remove post|حذف پست
 channelComments|Comments|دیدگاه‌ها
@@ -718,8 +737,8 @@ enableNotifications|Enable notifications|فعال‌کردن اعلان‌ها
 disableNotifications|Disable notifications|خاموش‌کردن اعلان‌ها
 pushUnsupported|This browser cannot deliver notifications for this app. On iPhone, open Teenista from the Home Screen.|این مرورگر اعلان‌های Teenista را ارسال نمی‌کند. روی آیفون، تینیستا را از صفحهٔ اصلی باز کنید.
 pushUnavailable|Notifications are unavailable. Reopen Teenista after the server update.|اعلان‌ها در دسترس نیستند. پس از به‌روزرسانی سرور، تینیستا را دوباره باز کنید.
-pushEnabledCopy|This device receives alerts for new messages and friend requests. Message text stays hidden.|این دستگاه اعلان پیام و درخواست دوستی را دریافت می‌کند. متن پیام در اعلان نمایش داده نمی‌شود.
-pushDisabledCopy|Enable alerts for new messages and friend requests on this device.|اعلان پیام و درخواست دوستی را روی این دستگاه فعال کنید.
+pushEnabledCopy|Alerts are on. Your lock screen may show the sender and a message preview.|اعلان‌ها روشن‌اند. نام فرستنده و پیش‌نمایش پیام ممکن است روی صفحهٔ قفل نمایش داده شوند.
+pushDisabledCopy|Enable alerts for messages and friend requests. Previews may appear on your lock screen.|اعلان پیام و درخواست دوستی را فعال کن. پیش‌نمایش پیام ممکن است روی صفحهٔ قفل نمایش داده شود.
 pushPermission|Allow notifications for Teenista in your device settings.|در تنظیمات دستگاه، مجوز اعلان را برای تینیستا فعال کنید.
 pushSubscriptionInvalid|This browser’s notification subscription is unsupported.|اشتراک اعلان این مرورگر پشتیبانی نمی‌شود.
 chooseCharacter|Choose a character|انتخاب کاراکتر

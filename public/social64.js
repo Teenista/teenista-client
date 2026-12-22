@@ -1,5 +1,6 @@
 import { t,lang,errorText } from './i18n.js';
-import { el,svg,icon,button,avatar,searchInput,messageText,field } from './ui.js';
+import { mountEmojiPicker } from './emoji-picker.js';
+import { onContextAction,el,svg,icon,button,avatar,searchInput,messageText,field } from './ui.js';
 import { mapUnit } from './map-motion.js';
 import { uniqueId } from './crypto.js';
 
@@ -16,10 +17,10 @@ export function rank(profile) {
     const n=Number(profile?.userRank ?? profile?.rank);
     if (!Number.isInteger(n) || n<1 || n>48) return null;
     const title=t('rankTitle')+' '+number(n)+' · '+t(['bronze','silver','gold'][(n-1)%3])+' · '+number((n-1)*10)+'h+';
-    return el('img',{class:'identity-rank',src:asset('rank-'+n),alt:title,title,width:22,height:22,loading:'lazy'});
+    return el('img',{class:'identity-rank',src:asset('rank-'+n),alt:title,title,width:18,height:18,loading:'lazy'});
 }
 
-export function createSocial({api,show,close,ask,notify,handle,current,openProfile,openHandle,badge,titleOf}) {
+export function createSocial({api,show,close,ask,notify,handle,current,openProfile,openHandle,badge,titleOf,forwardMessage}) {
     const profile = id => openProfile(id).catch(handle);
     const run = work => async event => {
         const target=event.currentTarget;
@@ -27,12 +28,9 @@ export function createSocial({api,show,close,ask,notify,handle,current,openProfi
         target.disabled=true;
         try { await work(); } catch(error) { handle(error); } finally { target.disabled=false; }
     };
-    let catalog;
     async function collection(owner) {
         const {items} = await api('collectibles',undefined,{owner});
-        if (!catalog && items.length) catalog=(await api('collectibleCatalog')).items;
-        const names = new Map(catalog?.map(item=>[item.id,item.name]));
-        return items.map(item=>({...item,label:names.get(item.item) ?? item.item}));
+        return items.map(item=>({...item,label:item.label || item.item}));
     }
     function detail(item,owner,back) {
         const own=owner===current().id;
@@ -58,11 +56,11 @@ export function createSocial({api,show,close,ask,notify,handle,current,openProfi
             price ? el('bdi',{dir:'ltr'},number(item.price)+' XP') :
                 item.giver ? el('small',{class:'truncate',dir:'auto'},icon('gift',13),item.name||item.username) : null);
     }
-    async function shop(recipient=null) {
+    async function shop(recipient=null,host=null,refresh=null) {
         const me=current();
         const {items,xp}=await api('collectibleCatalog');
         if (current()?.id!==me.id) return;
-        catalog=items;
+        if (host && !host.isConnected) return;
         me.xp=xp;
         const owner=recipient?.id ?? me.id;
         const headline=recipient ? t('sendGift')+' · '+titleOf(recipient) : t('nftStore');
@@ -83,19 +81,23 @@ export function createSocial({api,show,close,ask,notify,handle,current,openProfi
             empty.hidden=visible.length>0;
         }
         const root=el('div',{class:'gift-store stack'},
-            el('div',{class:'gift-wallet'},el('span',{},t('xpBalance')),balance),
+            host ? null : el('div',{class:'gift-wallet'},el('span',{},t('xpBalance')),balance),
             el('label',{class:'search-box'},icon('search'),find),empty,grid,more);
-        function display() { show(headline,root,'sheet gift-sheet'); }
+        function display() {
+            if (host) { host.replaceChildren(root);document.querySelector('.market-balance').textContent=balance.textContent; }
+            else show(headline,root,'sheet gift-sheet');
+        }
         function confirm(item) {
             const request=uniqueId();
             const top=root.parentElement.scrollTop;
-            const back=()=>{display();root.parentElement.scrollTop=top;};
+            const back=()=>{if(host) close();else {display();root.parentElement.scrollTop=top;}};
             const submit=action(recipient?'confirmGift':'buyNft',run(async()=>{
                 const result=await api('buyCollectible',{owner,item:item.id,price:item.price,request});
                 me.xp=result.xp;
                 balance.textContent=number(result.xp)+' XP';
                 document.querySelectorAll('.market-balance').forEach(node=>node.textContent=balance.textContent);
                 close();
+                if (host?.isConnected) refresh();
                 if (recipient) await openProfile(owner,null,true);
                 else await mine();
                 notify(t(recipient?'sentGift':'boughtNft'));
@@ -126,6 +128,12 @@ export function createSocial({api,show,close,ask,notify,handle,current,openProfi
         for (let i=0;i<6 && choices.length;i++) {
             const item=choices.splice(Math.floor(Math.random()*choices.length),1)[0];
             const control=el('button',{type:'button',title:item.label,onclick:()=>detail(item,owner,back)},art(item.item,item.label));
+            const image=control.firstElementChild;
+            // A blurred copy preserves the actual colors of each transparent collectible.
+            const glow=art(item.item,'',true);
+            glow.className='gift-glow';
+            glow.setAttribute('aria-hidden','true');
+            control.insertBefore(glow,image);
             control.style.setProperty('--tilt',(Math.random()*36-18)+'deg');
             control.style.animationDelay=(-Math.random()*4)+'s';
             halo.append(control);
@@ -194,14 +202,34 @@ export function createSocial({api,show,close,ask,notify,handle,current,openProfi
         const members=el('section',{class:'venue-people',hidden:true});
         const input=el('textarea',{rows:1,dir:'auto',maxlength:1000,placeholder:t('messageText'),'aria-label':t('messageText')});
         const send=mini('send','plane',submit);
-        const composer=el('div',{class:'venue-composer'},input,send);
+        const context=el('div',{class:'venue-context',hidden:true});
+        const draft=el('div',{class:'venue-draft',hidden:true});
+        const tray=el('div',{class:'venue-emoji',hidden:true});
+        const smile=mini('emoji','smile',()=>{
+            tray.hidden=!tray.hidden;
+            if (tray.hidden || tray.childElementCount) return;
+            const rail=el('div',{class:'emoji-category-rail'});
+            const grid=el('div',{class:'venue-emoji-results'});
+            const search=searchInput(t('emojiSearch'));
+            tray.append(search,rail,grid);
+            mountEmojiPicker(rail,grid,search,{account:me,insert:value=>{
+                if (input.value.length+value.length>input.maxLength) return false;
+                input.setRangeText(value,input.selectionStart,input.selectionEnd,'end');
+            }}).catch(handle);
+        });
+        smile.classList.add('emoji-toggle');
+        send.classList.add('venue-send');
+        const composer=el('div',{class:'venue-composer'},smile,input,send);
+        input.addEventListener('focus',()=>{tray.hidden=context.hidden=true;});
         const top=el('header',{},mini('back','chevronBack',()=>members.hidden?close():toggle(false)),header);
         const root=el('section',{class:'venue-chat','data-kind':venue.kind},top,
-            el('div',{class:'venue-description'},t('venuePublic')),scroller,members,composer);
+            el('div',{class:'venue-description'},t('venuePublic')),scroller,members,context,draft,composer,tray);
         let first=0,last=0,busy=false,renewAt=0,request,stopped=false,memberRevision=0;
         const post=data=>api('venueSession',{id,...data});
         function toggle(open) {
             members.hidden=!open;composer.hidden=scroller.hidden=open;
+            context.hidden=tray.hidden=true;
+            draft.hidden=open || !choice;
         }
         async function people() {
             if (!members.hidden) {toggle(false);return;}
@@ -220,49 +248,119 @@ export function createSocial({api,show,close,ask,notify,handle,current,openProfi
             }
             await loadPeople().catch(handle);
         }
-        function bubble(p){
-            return el('article',{class:'venue-bubble'+(p.id===me?' own':'')},
-                el('button',{type:'button',dir:'auto',onclick:()=>profile(p.id)},titleOf(p),badge(p)),
+        let choice=null,previousText='',reload=false;
+        const reactions=['❤️','👍','😂','😮','😢','🔥'];
+        function cancelDraft(){
+            if (choice?.op==='edit') input.value=previousText;
+            choice=null;
+            draft.hidden=true;
+        }
+        function choose(op,p) {
+            cancelDraft();
+            choice={op,seq:p.seq};
+            previousText=input.value;
+            if (op==='edit') input.value=p.body;
+            draft.hidden=false;
+            draft.replaceChildren(el('div',{},el('strong',{},t(op==='edit'?'editMessage':'reply')+' · '+titleOf(p)),
+                el('div',{class:'truncate',dir:'auto'},p.body)),mini('cancel','close',cancelDraft));
+            context.hidden=true;
+            input.focus();
+        }
+        const react=(p,emoji)=>run(async()=>{
+            await post({op:'react',seq:p.seq,emoji});
+            context.hidden=true;
+            await load();
+        });
+        function options(p) {
+            tray.hidden=true;
+            context.hidden=false;
+            const hide=()=>{context.hidden=true;};
+            const menuButton=(label,fn,symbol)=>action(label,fn,symbol,'text-button');
+            context.replaceChildren(
+                el('div',{class:'venue-options'},...reactions.map(emoji=>button(emoji,react(p,emoji),{class:'reaction-chip'})),
+                    mini('close','close',hide)),
+                el('div',{class:'venue-options'},
+                    menuButton('reply',()=>choose('reply',p),'replyArrow'),
+                    menuButton('copyMessage',run(async()=>{await navigator.clipboard.writeText(p.body);hide();notify(t('copied'));}),'copy'),
+                    menuButton('forward',run(()=>forwardMessage({header:{type:'text',text:p.body},data:new Uint8Array()})),'forward'),
+                    p.id===me ? menuButton('editMessage',()=>choose('edit',p),'pencil') : null,
+                    p.id===me ? menuButton('delete',run(async()=>{
+                        if (!window.confirm(t('deleteAll')+'?')) return;
+                        await post({op:'delete',seq:p.seq});
+                        if (choice?.seq===p.seq) cancelDraft();
+                        hide();
+                        await load();
+                    }),'trash') : null));
+        }
+        function bubble(p,counts) {
+            const own=p.id===me;
+            const card=el('article',{class:'venue-bubble'+(own?' own':''),tabindex:0},
+                !own ? el('button',{type:'button',dir:'auto',onclick:()=>profile(p.id)},titleOf(p),badge(p)) : null,
+                p.quote ? el('blockquote',{dir:'auto'},el('bdi',{dir:'ltr'},'@'+p.quotedUser),' ',p.quote) : null,
                 el('p',{dir:'auto'},messageText(p.body,openHandle)),
-                el('time',{},new Date(p.created*1000).toLocaleTimeString(lang(),{hour:'2-digit',minute:'2-digit'})));
+                ...counts.map(c=>button(c.emoji+' '+number(c.total),react(p,c.emoji),{class:'reaction-chip'+(Number(c.mine)?' mine':'')})),
+                el('time',{},p.edited?t('editedMessage')+' · ':'',new Date(p.created*1000).toLocaleTimeString(lang(),{hour:'2-digit',minute:'2-digit'})));
+            onContextAction(card,()=>options(p));
+            const row=el('div',{class:'venue-line'+(own?' own':''),'data-seq':p.seq},
+                own ? null : el('button',{type:'button',class:'venue-avatar','aria-label':titleOf(p),onclick:()=>profile(p.id)},avatar(p)),card);
+            row.signature=JSON.stringify([p,counts]);
+            return row;
         }
         async function load(past=false) {
-            if (busy || stopped || !root.isConnected || document.hidden) return;
+            if (busy) {reload=true;return;}
+            if (stopped || !root.isConnected || document.hidden) return;
             busy=true;
             const renew=Date.now()>=renewAt;
             try {
-                const data=await post({op:'read',renew,...(past?{before:first}:{after:last})});
+                const frame=scroller.getBoundingClientRect();
+                const visible=past ? [] : [...list.children].filter(row=>{
+                    const rect=row.getBoundingClientRect();
+                    return rect.bottom>=frame.top && rect.top<=frame.bottom;
+                }).slice(-40);
+                const watch=visible.map(row=>row.dataset.seq);
+                const data=await post({op:'read',renew,watch,...(past?{before:first}:{after:last})});
                 if (stopped || !root.isConnected) return;
                 if (renew) renewAt=Date.now()+15000;
                 count.textContent=short(data.total)+' '+t('online');
                 const posts=data.posts;
                 const follow=!last || scroller.scrollHeight-scroller.scrollTop-scroller.clientHeight<64;
                 const height=scroller.scrollHeight;
+                const render=p=>bubble(p,data.reactions[p.seq] || []);
+                const fresh=new Map(data.updates.map(p=>[String(p.seq),p]));
+                for (const row of visible) {
+                    const p=fresh.get(row.dataset.seq);
+                    if (!p) row.remove();
+                    else if (row.signature!==JSON.stringify([p,data.reactions[p.seq] || []])) row.replaceWith(render(p));
+                }
                 if (!last || past) older.hidden=!data.more;
                 if (posts.length) {
                     if (!first || past) first=posts[0].seq;
-                    if (past) list.prepend(...posts.map(bubble));
-                    else { last=posts.at(-1).seq;list.append(...posts.map(bubble)); }
+                    if (past) list.prepend(...posts.map(render));
+                    else { last=posts.at(-1).seq;list.append(...posts.map(render)); }
                 }
-                status.textContent=last?'':t('none');
+                status.textContent=list.childElementCount?'':t('none');
                 if (past) scroller.scrollTop+=scroller.scrollHeight-height;
                 else if (follow) scroller.scrollTop=scroller.scrollHeight;
             } catch(error) {
                 if (error.message==='groupsDisabled' && root.isConnected) {close();handle(error);}
                 else status.textContent=errorText(error);
-            } finally {busy=false;}
+            } finally {busy=false;if(reload){reload=false;load();}}
         }
         async function submit(){
             const body=input.value.trim();
             if (!body || send.disabled) return;
-            if (request?.body!==body) request={body,request:uniqueId()};
+            const target=choice;
+            const edit=target?.op==='edit';
+            const reply=target?.op==='reply'?target.seq:null;
+            if (request?.body!==body || request.reply!==reply) request={body,reply,request:uniqueId()};
             send.disabled=true;
             try {
-                await post({op:'send',...request});
+                await post(edit?{op:'edit',seq:target.seq,body}:{op:'send',...request});
                 request=null;
-                if (input.value.trim()===body) input.value='';
+                if (choice===target && input.value.trim()===body) {input.value='';cancelDraft();}
+                tray.hidden=true;
                 await load();
-                scroller.scrollTop=scroller.scrollHeight;
+                if (!edit) scroller.scrollTop=scroller.scrollHeight;
             } catch(error){handle(error);}
             finally{send.disabled=false;}
         }
@@ -294,5 +392,36 @@ export function createSocial({api,show,close,ask,notify,handle,current,openProfi
                 el('small',{dir:'ltr'},v.x+', '+v.y),action(Number(v.enabled)?'disableVenue':'enableVenue',
                     run(()=>save({id:v.id,enabled:!Number(v.enabled)})),'eye','text-button'))));
     }
-    return {shop,mine,collection,orbit,gallery,giftButton,mountVenues,venueControls};
+    async function manageCatalog(form) {
+        let {items}=await api('catalogAdmin',{});
+        const picker=el('select',{'aria-label':t('catalogAdmin'),dir:'auto',onchange:draw});
+        const editor=el('div',{class:'stack'});
+        function options(id) {
+            picker.replaceChildren(...items.map(i=>el('option',{value:i.id,selected:i.id===id},
+                i.name+' · '+number(i.price)+' XP'+(Number(i.removed)?' · '+t('deleted'):''))));
+            draw();
+        }
+        function draw() {
+            const item=items.find(i=>i.id===picker.value);
+            if (!item) return;
+            const removed=Number(item.removed);
+            async function update(data) {
+                const result=await api('catalogAdmin',{id:item.id,...data});
+                items=result.items;
+                options(item.id);
+                notify(t('saved'));
+            }
+            editor.replaceChildren(art(item.id,item.name,true),
+                form([field(t('name'),'name',{value:item.name,maxlength:80,dir:'auto'}),
+                    field(t('catalogPrice'),'price',{type:'number',min:1,max:1000000000,value:item.price})],
+                    t('save'),values=>update({...values,op:'save'})),
+                action(removed?'catalogRestore':'catalogRemove',run(async()=>{
+                    if (removed || await ask(t('catalogRemove'),t('catalogRemoveHelp'),t('delete')))
+                        await update({op:removed?'restore':'remove'});
+                }),removed?'plus':'trash',removed?'button':'button danger'));
+        }
+        options();
+        return el('section',{class:'card stack catalog-editor'},el('h2',{},t('catalogAdmin')),picker,editor);
+    }
+    return {manageCatalog,shop,mine,collection,orbit,gallery,giftButton,mountVenues,venueControls};
 }
