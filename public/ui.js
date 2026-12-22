@@ -252,7 +252,12 @@ export function buildMap(design,{ afterglow = false } = {}) {
         width:design.width,height:design.height });
     picture.addEventListener('load',() => { map.dataset.loaded = 'true'; },{ once:true });
     picture.addEventListener('error',() => { map.dataset.loaded = 'error'; });
-    map.append(svg('g',{ class:'map-residents' }),svg('g',{ class:'map-pins' }));
+    const pattern = svg('pattern',{ id:'plot-grid',width:1,height:1,patternUnits:'userSpaceOnUse',x:-.5,y:-.5 });
+    pattern.append(svg('circle',{ class:'plot-grid-dot',cx:.5,cy:.5,r:.02,fill:'#dbcaff' }));
+    const defs = svg('defs',{});
+    defs.append(pattern);
+    map.append(defs,svg('rect',{ class:'plot-grid',width:1024,height:1024,fill:'url(#plot-grid)','pointer-events':'none' }),
+        svg('g',{ class:'map-residents' }),svg('g',{ class:'map-pins' }));
     return { map,picture };
 }
 
@@ -272,17 +277,22 @@ function residentCardPosition(plot,view,unit,placed,controls,afterglow) {
     const width = (cluster ? 47 : afterglow ? 76 : 50)*unit, height = (cluster ? 48 : afterglow ? 82 : 46)*unit;
     const horizontalStep = afterglow ? 24*unit : width+2*unit, verticalStep = afterglow ? 24*unit : height+2*unit;
     for (const [column,row] of residentOffsets) {
-        if (afterglow && Math.hypot(column,row)>2) continue;
+        if (afterglow && !cluster && Math.hypot(column,row)>2) continue;
         const x = Math.max(minX,Math.min(maxX,plot.x + column*horizontalStep));
         const y = Math.max(minY,Math.min(maxY,plot.y + row*verticalStep));
         if (x + side*unit > controls.left && x - side*unit < controls.right &&
             y + below*unit > controls.top && y - above*unit < controls.bottom) continue;
-        if (placed.every(card => Math.abs(card.x-x) >= width || Math.abs(card.y-y) >= height)) return { x,y };
+        if (placed.every(card => {
+            if (cluster && !card.cluster) {
+                return Math.abs(card.x-x)>=57*unit || y<card.y-74*unit || y>card.y+43*unit;
+            }
+            return Math.abs(card.x-x)>=width || Math.abs(card.y-y)>=height;
+        })) return { x,y };
     }
     return null;
 }
 
-export function paintResidents(map,plots,onPlot,own,visitActions) {
+export function paintResidents(map,plots,onPlot,own,visitActions,clusters=[]) {
     const pins = map.querySelector('.map-residents');
     const scale = mapUnit(map);
     const view = mapView(map);
@@ -298,7 +308,10 @@ export function paintResidents(map,plots,onPlot,own,visitActions) {
         left:view.x+(controlBox.left-viewport.left)*scale,right:view.x+(controlBox.right-viewport.left)*scale,
         top:view.y+(controlBox.top-viewport.top)*scale,bottom:view.y+(controlBox.bottom-viewport.top)*scale,
     };
-    const cards = [], connectors = [], visiting = [], placed = [];
+    const cards = [], connectors = [], visiting = [];
+    const placed = [...map.querySelectorAll('.venue-marker')].map(node => ({
+        x:Number(node.dataset.x)+10*scale,y:Number(node.dataset.y)+12*scale
+    }));
     const afterglow = map.dataset.afterglow==='true';
     const crowded = new Map();
     const anchor = plots.find(plot => plot.id === own);
@@ -423,18 +436,21 @@ export function paintResidents(map,plots,onPlot,own,visitActions) {
         cards.push(point);
         visiting.push(...visitors);
     }
+    const markers = clusters.map(center => ({ center,size:center.count,open:()=>visitActions.zoomCluster(center) }));
     for (const group of crowded.values()) {
-        const center = { x:group.reduce((sum,plot)=>sum+plot.x,0)/group.length,
-            y:group.reduce((sum,plot)=>sum+plot.y,0)/group.length };
+        const center = { x:group.reduce((sum,plot)=>sum+Number(plot.x),0)/group.length,
+            y:group.reduce((sum,plot)=>sum+Number(plot.y),0)/group.length };
+        markers.push({ center,size:group.length,open:()=>visitActions?.openCluster(group) });
+    }
+    for (const { center,size,open } of markers) {
         const position = residentCardPosition(center,cardView,scale,placed,controls,'cluster') ?? center;
-        placed.push(position);
+        placed.push({ ...position,cluster:true });
         const marker = svg('g',{ class:'plot ag-map-cluster',transform:'translate('+position.x+' '+position.y+') scale('+scale+')',
-            tabindex:0,role:'button','aria-label':t('nearbyCount').replace('{count}',group.length) });
-        marker.append(svg('circle',{ r:13 }));
+            tabindex:0,role:'button','aria-label':t('nearbyCount').replace('{count}',size) });
+        marker.append(svg('circle',{ r:size>99 ? 18 : 15 }));
         const count = svg('text',{ 'text-anchor':'middle',y:4 });
-        count.textContent = group.length;
+        count.textContent = new Intl.NumberFormat(lang(),{useGrouping:false}).format(size);
         marker.append(count);
-        const open = () => visitActions?.openCluster(group);
         marker.addEventListener('click',open);
         marker.addEventListener('keydown',event => { if (['Enter',' '].includes(event.key)) { event.preventDefault();open(); } });
         cards.push(marker);

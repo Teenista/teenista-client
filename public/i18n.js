@@ -9,6 +9,14 @@ catalogRestore|Restore to store|بازگردانی به فروشگاه
 catalogRemove|Remove from store|حذف از فروشگاه
 catalogRemoveHelp|Previous purchases and gifts will be kept.|خریدها و هدیه‌های قبلی حفظ می‌شوند.
 charactersStore|Characters|کاراکترها
+backgroundsStore|Backgrounds|پس‌زمینه‌ها
+backgroundName|Design|طرح
+defaultBackground|Default|پیش‌فرض
+buyBackground|Buy & apply|خرید و انتخاب
+confirmBackground|Spend {xp} XP to unlock and apply this background?|برای خرید و انتخاب این پس‌زمینه {xp} XP خرج می‌کنی؟
+backgroundLocked|Purchase this background first.|اول این پس‌زمینه را بخر.
+backgroundBalance|You need more XP to buy this background.|برای خرید این پس‌زمینه XP کافی نداری.
+backgroundApplied|Profile background updated.|پس‌زمینهٔ پروفایل تغییر کرد.
 xpPerFriend|Reward per friend|پاداش هر دعوت موفق
 xpSteps|How it works|مراحل دریافت پاداش
 xpLinkStep|Share your personal invite link.|لینک اختصاصی‌ات را برای دوستت بفرست.
@@ -467,6 +475,20 @@ manageUsers|Users|کاربران
 manageGroups|Groups|گروه‌ها
 manageCities|Cities|شهرها
 auditTrail|Activity log|سوابق مدیریت
+blog-published|Publish post|انتشار نوشته
+blog-draft|Save draft|ذخیرهٔ پیش‌نویس
+blog-config|Blog settings|تنظیمات بلاگ
+grant-blog|Grant blog access|اعطای دسترسی بلاگ
+grant-chats|Grant chats access|اعطای دسترسی گفتگوها
+revoke-blog|Revoke blog access|لغو دسترسی بلاگ
+revoke-chats|Revoke chats access|لغو دسترسی گفتگوها
+nft-save|Edit NFT|ویرایش NFT
+nft-remove|Remove NFT|حذف NFT
+nft-restore|Restore NFT|بازگردانی NFT
+auditNewer|Newer|جدیدتر
+auditOlder|Older|قدیمی‌تر
+auditLatest|Latest|تازه‌ترین
+groupLookup|Search groups|جست‌وجوی گروه
 confirmAdmin|Apply this action to the selected item?|این اقدام روی مورد انتخاب‌شده انجام شود؟
 showResolved|Include reviewed reports|نمایش گزارش‌های بررسی‌شده
 reopenReport|Reopen report|بازگشایی گزارش

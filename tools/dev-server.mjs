@@ -32,7 +32,7 @@ const server = http.createServer(async (request, response) => {
     if (url.pathname === '/api.php') {
         if (method === 'GET' && url.searchParams.get('r') === 'boot') {
             return json(response, 200, {
-                release: 65, preview: true, secondStep: false, user: null, badges: [],
+                release: 66, preview: true, secondStep: false, user: null, badges: [],
                 settings: { name: 'Teenista Development', badWords: '', groups: false, groupCreation: false, homeMoves: 0 },
                 time: Math.floor(Date.now() / 1000),
             }, method);

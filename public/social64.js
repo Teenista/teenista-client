@@ -145,7 +145,7 @@ export function createSocial({api,show,close,ask,notify,handle,current,openProfi
     }
     function venueMark(map,venue) {
         const label=venue.title+' · '+short(venue.total);
-        const g=svg('g',{class:'venue-marker',role:'button',tabindex:0,'aria-label':label,'data-kind':venue.kind});
+        const g=svg('g',{class:'venue-marker',role:'button',tabindex:0,'aria-label':label,'data-kind':venue.kind,'data-x':venue.x,'data-y':venue.y});
         g.append(svg('circle',{r:19}),svg('rect',{x:7,y:-24,width:35,height:17,rx:8.5}));
         const symbol=icon(kinds[venue.kind],21);
         symbol.setAttribute('x','-10.5');symbol.setAttribute('y','-10.5');
@@ -159,7 +159,7 @@ export function createSocial({api,show,close,ask,notify,handle,current,openProfi
         });
         return g;
     }
-    function mountVenues(map,panel) {
+    function mountVenues(map,panel,onChange) {
         const layer=svg('g',{class:'venue-layer'});
         map.append(layer);
         let venues=[],busy=false,signature,timer;
@@ -179,6 +179,7 @@ export function createSocial({api,show,close,ask,notify,handle,current,openProfi
                     venues=result.venues;
                     layer.replaceChildren(...venues.map(v=>venueMark(map,v)));
                     layout();
+                    onChange?.();
                 }
             } catch { /* Try again on the next map refresh. */ }
             finally { busy=false; }

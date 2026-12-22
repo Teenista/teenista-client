@@ -16,7 +16,7 @@ import { enableOffline,revokeOffline,resetOfflineHistory,rememberOfflineRooms,re
 import { renderOfflineThread } from './offline-view.js?v=55';
 import { createOfflineSync,portraitReference } from './offline-sync.js?v=50';
 import { bindMapPan,mapPoint,mapView,mapUnit,resetMap,zoomMap as mapZoom } from './map-motion.js';
-import { makeMarketAdmin,mountMarket,profileOutfit } from './character-market.js?v=59';
+import { makeMarketAdmin,mountMarket,profileOutfit,backgroundUrl } from './character-market.js?v=59';
 import { consumeReferral,makeReferralCard,parseReferral,pendingReferral,referralField,storeReferral } from './referral.js?v=33';
 import { createPrimaryNav } from './primary-nav.js?v=59';
 import { createMusic,musicAccept,musicFile,musicType,readDuration,trackTitle } from './music.js?v=59';
@@ -78,7 +78,7 @@ let handledRoomLink = false;
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const time = () => Math.floor(Date.now() / 1000);
-const appVersion = 65;
+const appVersion = 66;
 let sessionEpoch = 0, sessionCheck, identityRetryAt = 0;
 let offlineMode = false, offlineRun = 0, offlineRoomList, offlineChannelList, offlineSnapshot, channelSurface;
 const offlineSync = createOfflineSync(api,(owner,device) =>
@@ -122,7 +122,7 @@ let tweetFilter = 'all';
 let tweetDraft;
 let mapMemory;
 let mapPersistenceRequest;
-const adminView = { section:'reports',search:'',page:0,showResolved:false };
+const adminView = { section:'reports',search:'',page:0,showResolved:false,cursor:'',groupPage:0,groupQuery:'' };
 let allowScroll = true;
 let refreshPlayback;
 const navigationId = uniqueId();
@@ -915,7 +915,8 @@ function badge(profile) {
         alt:entry.label }) : null,bow];
 }
 
-function go(tab, fromNav = false) {
+function go(tab, fromNav = false, marketSection = 'characters') {
+    status.marketSection = marketSection;
     if (fromNav && status.tab===tab && !status.room && !channelSurface) {
         const scroller = tab==='chats' ? document.querySelector('#rooms') : document.querySelector('#main.app-scroll-panel');
         scroller?.scrollTo({ top:0,behavior:reduceChatMotion.matches ? 'instant' : 'smooth' });
@@ -992,7 +993,9 @@ function shell() {
         renderTweets(main,seq);
     }
     else if (status.tab === 'contacts') renderContacts(main).catch(handle);
-    else if (status.tab === 'market') mountMarket(main,{ api,ask,notify:showToast,nfts:(host,done)=>social64.shop(null,host,done),mine:()=>social64.mine().catch(handle),invite:() => openReferrals().catch(handle),
+    else if (status.tab === 'market') mountMarket(main,{ api,ask,notify:showToast,initial:status.marketSection,
+        onBackground:result => Object.assign(status.boot.user,{ xp:result.xp,cover:result.equipped }),
+        nfts:(host,done)=>social64.shop(null,host,done),mine:()=>social64.mine().catch(handle),invite:() => openReferrals().catch(handle),
         settings:() => go('profile'),onEquip:result => Object.assign(status.boot.user,{ xp:result.xp,outfit:result.equipped }) });
     else if (status.tab === 'profile') {
         renderProfile(main);
@@ -1247,7 +1250,7 @@ async function renderMap(panel, selecting) {
     const cachedOnly = offlineMode;
     const data = cachedOnly ? {
         design:{ width:1024,height:1024,image:cityMapAsset,name:t('map'),nameFa:t('map'),buildEnabled:false },
-        view:[372,372,280,280],legacyHome:false,
+        view:[434.5,434.5,155,155],legacyHome:false,
     } : await api('map');
     if (!panel.isConnected) return;
     const user = status.boot.user;
@@ -1304,11 +1307,14 @@ async function renderMap(panel, selecting) {
     picture.addEventListener('error',() => {
         if (panel.isConnected && cachedOnly) info.textContent = t('offlineMapUnavailable');
     });
-    const visitActions = { open:id => openProfile(id).catch(handle),
+    const visitActions = {
+        zoomCluster:center => { mapZoom(map,.32,center); queueResidents(0); },
+        open:id => openProfile(id).catch(handle),
         openCluster:plots => showDialog(t('residents'),el('div',{ class:'stack' },plots.map(plot => el('button',{ type:'button',class:'person-row',onclick:() => openProfile(plot.occupant,plot.id).catch(handle) },person({ ...plot,id:plot.occupant }),icon('arrow',17)))),'sheet'),
         picture:visitor => visitor.outfit.startsWith('legacy-') ? profileOutfit(visitor,'map-legacy-skin') : null };
     const pins = map.querySelector('.map-pins');
     const syncHomePin = () => {
+        pins.querySelector('circle.home-pin')?.setAttribute('r',8*mapUnit(map));
         const pin = pins.querySelector('.auth-home-pin');
         if (pin) pin.setAttribute('transform',`translate(${pin.dataset.x} ${pin.dataset.y}) scale(${mapUnit(map)})`);
     };
@@ -1330,10 +1336,22 @@ async function renderMap(panel, selecting) {
     let blockedUntil = 0;
     let intent = null;
     let explorer,layoutVenues;
-    const queueResidents = (wait = 330) => {
+    let residentLayer;
+    const layout = () => {
         syncHomePin();
         explorer?.paint();
         layoutVenues?.();
+        if (!residentLayer) return;
+        const v = mapView(map);
+        const inside = p => p.x>=v.x && p.y>=v.y && p.x<=v.x+v.width && p.y<=v.y+v.height;
+        paintResidents(map,residentLayer.plots.filter(inside),choose,user.home,visitActions,
+            residentLayer.clusters?.filter(inside));
+        for (const point of map.querySelectorAll('.plot')) {
+            if (point.dataset.plot === selectedPlot) point.classList.add('selected');
+        }
+    };
+    const queueResidents = (wait = 330) => {
+        explorer?.paint();
         clearTimeout(viewTimer);
         viewTimer = undefined;
         controller?.abort();
@@ -1348,7 +1366,7 @@ async function renderMap(panel, selecting) {
             if (!panel.isConnected || Date.now() < blockedUntil) return;
             const view = mapView(map);
             if (!choosing) mapMemory = { x:view.x+view.width/2,y:view.y+view.height/2,span:Math.min(view.width,view.height) };
-            const bounds = { ...(choosing?{choosing:1}:{}),left:Math.floor(view.x),top:Math.floor(view.y),...(intent ? {intent} : {}),
+            const bounds = { grid:1,...(choosing?{choosing:1}:{}),left:Math.floor(view.x),top:Math.floor(view.y),...(intent ? {intent} : {}),
                 right:Math.min(1024,Math.ceil(view.x+view.width)),
                 bottom:Math.min(1024,Math.ceil(view.y+view.height)) };
             const request = new AbortController();
@@ -1356,19 +1374,18 @@ async function renderMap(panel, selecting) {
             try {
                 const result = await api('mapResidents',undefined,bounds,{ signal:request.signal });
                 if (!panel.isConnected || request.signal.aborted) return;
-                const signature = JSON.stringify([view.x,view.y,view.width,view.height,result.plots]);
+                const signature = JSON.stringify([view.x,view.y,view.width,view.height,result.plots,result.clusters]);
                 if (residentSignature !== signature) {
                     residentSignature = signature;
                     visibleResidents = result.plots.filter(plot => plot.occupant);
+                    const total = visibleResidents.length+(result.clusters ?? []).reduce((sum,c)=>sum+c.count,0);
                     residentsButton.hidden = choosing || !visibleResidents.length;
                     nearby.replaceChildren(...visibleResidents.slice(0,3).map(plot => avatar({ ...plot,id:plot.occupant })));
                     if (!choosing && !selectedPlot) info.replaceChildren(el('div',{ class:'map-resident-info' },
-                        el('strong',{},cityName),el('small',{ class:'muted' },t('nearbyCount').replace('{count}',new Intl.NumberFormat(lang()).format(visibleResidents.length)))));
+                        el('strong',{},cityName),el('small',{ class:'muted' },t('nearbyCount').replace('{count}',new Intl.NumberFormat(lang()).format(total)))));
                     paintMapSearch();
-                    paintResidents(map,result.plots,choose,user.home,visitActions);
-                    for (const point of map.querySelectorAll('.plot')) {
-                        if (point.dataset.plot === selectedPlot) point.classList.add('selected');
-                    }
+                    residentLayer = result;
+                    layout();
                 }
                 mapStatus.textContent = result.more ? t('moreNearby') :
                     intent && !result.plots.length ? t('noMatchingNeighbors') : '';
@@ -1406,7 +1423,8 @@ async function renderMap(panel, selecting) {
                 pin.append(definitions,svg('circle',{ class:'auth-home-pin-disc',r:25 }),house);
             }
             pins.append(pin);
-            if (onboardingMap) { syncHomePin(); homeInfo('map',t('loading'),t('authHomeChecking')); }
+            syncHomePin();
+            if (onboardingMap) { homeInfo('map',t('loading'),t('authHomeChecking')); }
             else info.textContent = t('loading');
             const point = { x,y };
             try {
@@ -1439,7 +1457,7 @@ async function renderMap(panel, selecting) {
                 const steps = { ArrowLeft:[-18,0],ArrowRight:[18,0],ArrowUp:[0,-18],ArrowDown:[0,18] };
                 if (!steps[event.key]) return;
                 const [dx,dy] = steps[event.key];
-                mapZoom(map,1,{ x:center.x + dx,y:center.y + dy });
+                mapZoom(map,1,{ x:center.x + dx*mapUnit(map),y:center.y + dy*mapUnit(map) });
                 queueResidents();
             }
         });
@@ -1448,12 +1466,12 @@ async function renderMap(panel, selecting) {
     const legend = el('div', { class: 'map-legend' },
         el('span', {}, el('i', { class: 'available-dot' }), t('available')),
         el('span', {}, el('i', { class: 'resident-dot' }), t('residents')));
-    const surface = el('div',{ class:'map-surface' },picture,map);
-    const viewport = el('div',{ class:'map-viewport' },surface);
+    const surface = el('div',{ class:'map-surface' },picture);
+    const viewport = el('div',{ class:'map-viewport' },surface,map);
     const stage = el('div', { class: 'map-stage' }, viewport,
         el('div', { class: 'map-controls' },
-            button('+', () => { mapZoom(map,.78); queueResidents(); }, { class: 'icon-button' }),
-            button('−', () => { mapZoom(map,1.25); queueResidents(); }, { class: 'icon-button' }),
+            button('+', () => { mapZoom(map,1/1.6); queueResidents(); }, { class: 'icon-button' }),
+            button('−', () => { mapZoom(map,1.6); queueResidents(); }, { class: 'icon-button' }),
             button('⤾', () => { resetMap(map); queueResidents(); }, { class: 'icon-button' })));
     for (const [index,key] of ['zoomIn','zoomOut','zoomReset'].entries()) {
         const control = stage.querySelectorAll('button')[index];
@@ -1509,9 +1527,8 @@ async function renderMap(panel, selecting) {
         stage.append(mapHeader);
         panel.replaceChildren(stage,mapFooter,claim);
     } else panel.replaceChildren(stage,mapHeader,mapFooter);
-    const [viewX,viewY,viewWidth,viewHeight] = data.view;
-    const initialView = onboardingMap ? [viewX+viewWidth*.18,viewY+viewHeight*.18,viewWidth*.64,viewHeight*.64] : data.view;
-    const panning = bindMapPan(map,surface,viewport,initialView,{
+    const panning = bindMapPan(map,surface,viewport,data.view,{
+        layout,
         start:() => {
             const resume = Boolean(viewTimer || controller);
             clearTimeout(viewTimer);
@@ -1528,7 +1545,7 @@ async function renderMap(panel, selecting) {
         const span = Math.min(mapView(map).width,mapView(map).height);
         mapZoom(map,mapMemory.span/span,mapMemory);
     }
-    if (!choosing && !cachedOnly) layoutVenues=social64.mountVenues(map,panel);
+    if (!choosing && !cachedOnly) layoutVenues=social64.mountVenues(map,panel,layout);
     refreshMapResidents = () => { if (!panning()) queueResidents(); };
     queueResidents(0);
 }
@@ -1703,7 +1720,7 @@ async function openProfile(id, plot = null, expanded = false, resolved = null) {
         share.setAttribute('aria-label',t('share'));
         const options = other.length ? button(t('more'),() => showDialog(titleOf(profile),el('div',{ class:'option-stack' },
             optionGroup(other),optionGroup(optionRow('back','chevronBack',()=>draw(full,activeTab)))),'sheet option-sheet'),{ icon:'more',iconOnly:true,class:'icon-button' }) : null;
-        const cover = profile.cover ? 'api.php?'+new URLSearchParams({ r:'profileCover',id:profile.id,rev:profile.cover }) : 'neon-coast-cover.webp';
+        const cover = backgroundUrl(profile.cover);
         const coverBar = el('div',{ class:'profile-cover-tools' },
             full ? button(t('back'),() => draw(false),{ icon:'chevronBack',iconOnly:true,class:'icon-button' }) : el('span',{}),
             full ? el('span',{ class:'profile-cover-right' },share) :
@@ -2247,9 +2264,9 @@ async function syncRequests() {
 }
 
 function profileBanner(user) {
-    const coverUrl = user.cover ? 'api.php?' + new URLSearchParams({ r:'profileCover',id:user.id,rev:user.cover }) : '';
+    const coverUrl = backgroundUrl(user.cover);
     return el('div', { class:'profile-banner' },
-        coverUrl ? el('img',{ class:'profile-cover',src:coverUrl,alt:'' }) : null,
+        el('img',{ class:'profile-cover',src:coverUrl,alt:'' }),
         el('div',{ class:'profile-avatars' },avatar(user,'hero-avatar'),profileOutfit(user,'profile-character')),
         el('div',{ class:'profile-name' },titleOf(user),badge(user)),
         el('div',{ class:'profile-identity-meta' },el('span',{ class:'profile-handle',dir:'ltr' },'@' + user.username),
@@ -2544,47 +2561,8 @@ async function openPushTarget(hash = location.hash) {
 }
 
 function openCover() {
-    const user = status.boot.user;
-    const preview = el('div',{ class:'cover-pick-preview' },
-        user.cover ? el('img',{ src:'api.php?' + new URLSearchParams({ r:'profileCover',id:user.id,rev:user.cover }),
-            alt:t('profileBackground') }) : icon('photo',32));
-    let editor,revision = 0;
-    const save = actionButton('savePhoto',async () => {
-        if (!editor) return;
-        picker.control.disabled = true;
-        try {
-            const photo = await editor.jpeg(1280,790_000);
-            await update({ photo:base64(new Uint8Array(await photo.arrayBuffer())) });
-        } finally { picker.control.disabled = false; }
-    },'button primary');
-    save.disabled = true;
-    const picker = filePicker(t('chooseCoverPhoto'),'cover',{ accept:photoTypes,hint:t('coverPickerHint'),
-        change:async ([file]) => {
-            if (!file) return;
-            const request = ++revision;
-            editor = undefined;
-            save.disabled = true;
-            preview.setAttribute('aria-busy','true');
-            try {
-                const next = await photoStage(file);
-                if (!preview.isConnected || request !== revision) return;
-                editor = next;
-                preview.replaceChildren(editor.canvas);
-                save.disabled = false;
-            } catch (error) { if (preview.isConnected && request === revision) handle(error); }
-            finally { if (request === revision) preview.removeAttribute('aria-busy'); }
-        } });
-    const update = async data => {
-        applyBoot(await api('profileCover',data));
-        closeDialog();
-        showToast(t('saved'));
-        render();
-    };
-    showDialog(t('profileBackground'),el('div',{ class:'stack cover-picker' },preview,picker.root,
-        el('div',{ class:'actions' },save,user.cover ? actionButton('removePhoto',async () => {
-            if (await ask(t('removePhoto'),t('confirmPhotoRemoval'),t('delete'))) await update({ remove:true });
-            else openCover();
-        },'button danger') : null)),'sheet');
+    closeDialog();
+    go('market',false,'backgrounds');
 }
 
 async function openSessions() {
@@ -6198,8 +6176,10 @@ async function sync() {
 }
 
 async function renderAdmin(main) {
+    main.classList.add('admin-workspace');
     main.append(el('div',{ class:'section-lead' },el('h1',{},t('admin'))));
-    const result = await api('admin',undefined,{ q:adminView.search,page:adminView.page });
+    const { section,search:q,page,cursor,groupPage,groupQuery } = adminView;
+    const result = await api('admin',undefined,{ section,q,page,cursor,groupPage,groupQuery });
     if (!main.isConnected) return;
     const tabs = ['reports','manageUsers','manageGroups','manageCities','market','details','auditTrail'];
     const metrics = [['manageUsers','users'],['online','online'],['manageGroups','groups'],['reports','reports']];
@@ -6207,7 +6187,12 @@ async function renderAdmin(main) {
         el('div',{},el('dt',{},t(label)),el('dd',{},result.totals[key])))),
     el('div',{ class:'room-filters dashboard-tabs',role:'group','aria-label':t('admin') },...tabs.map(key =>
         el('button',{ type:'button',class:'filter-chip','aria-pressed':String(adminView.section === key),
-            onclick:() => { adminView.section = key; render(); } },t(key)))));
+            onclick:() => { adminView.section = key; adminView.cursor = ''; render(); } },t(key)))));
+    const switcher = el('select',{ class:'admin-switcher','aria-label':t('admin'),
+        onchange:event => { adminView.section = event.target.value; adminView.cursor = ''; render(); } },
+        tabs.map(key => el('option',{ value:key },t(key))));
+    switcher.value = section;
+    main.append(switcher);
     if (adminView.section === 'market') {
         const section = await makeMarketAdmin(api,form,showToast,render,result.settings);
         section.prepend(await social64.manageCatalog(form));
@@ -6321,12 +6306,21 @@ function moderationPanel(result) {
             button(t('back'),() => { adminView.page--; render(); },{ disabled:adminView.page === 0 }),
             button(t('more'),() => { adminView.page++; render(); },{ disabled:result.users.length < 30 })));
     } else if (key === 'manageGroups') {
+        card.append(form([field(t('groupLookup'),'groupQuery',{ value:adminView.groupQuery,maxlength:100,required:false })],
+            t('groupLookup'),async data => {
+                adminView.groupQuery = data.groupQuery.trim();
+                adminView.groupPage = 0;
+                render();
+            }));
         for (const group of result.groups) card.append(el('article',{ class:'report stack' },
             el('strong',{ dir:'auto' },group.name),el('span',{ class:'muted fine' },group.members + ' ' + t('members')),
             moderationAction(Number(group.closed) ? 'reopenGroup' : 'closeGroup',group.id,
                 Number(group.closed) ? 'reopenGroup' : 'closeGroup',!Number(group.closed)),
             moderationAction('deleteGroup',group.id,'deleteGroup',true)));
         if (!result.groups.length) card.append(el('p',{ class:'muted' },t('none')));
+        if (adminView.groupPage || result.moreGroups) card.append(el('div',{ class:'actions' },
+            button(t('back'),() => { adminView.groupPage--; render(); },{ disabled:!adminView.groupPage }),
+            button(t('next'),() => { adminView.groupPage++; render(); },{ disabled:!result.moreGroups })));
     } else if (key === 'manageCities') {
         card.append(social64.venueControls(result.venues,render,form));
         for (const city of result.cities) card.append(el('article',{ class:'report stack' },
@@ -6340,14 +6334,24 @@ function moderationPanel(result) {
                 render();
             })));
     } else if (key === 'auditTrail') {
-        const labels = { suspend:'suspendUser',restore:'restoreUser',resetHome:'resetHome',removeAvatar:'removePhoto',
+        const labels = { staffSkinUpload:'staffUpload',staffSkinAssign:'staffAssign',staffSkinRevoke:'staffRevoke',
+            suspend:'suspendUser',restore:'restoreUser',resetHome:'resetHome',removeAvatar:'removePhoto',
             deleteGroup:'deleteGroup',venueConfig:'newVenue',closeGroup:'closeGroup',reopenGroup:'reopenGroup',resolveMessage:'resolve',reopenMessage:'reopenReport',
             removeReported:'removeReported',resolveProfile:'resolve',reopenProfile:'reopenReport',cityConfig:'manageCities' };
-        for (const item of result.audit) card.append(el('article',{ class:'report' },
+        const navigate = cursor => { adminView.cursor = cursor; render(); };
+        const pager = () => el('div',{ class:'audit-controls' },
+            button(t('auditNewer'),() => navigate(result.newer),{ disabled:!result.newer }),
+            button(t('auditLatest'),() => navigate('')),
+            button(t('auditOlder'),() => navigate(result.older),{ disabled:!result.older }));
+        card.classList.add('audit-log');
+        card.append(pager());
+        for (const item of result.audit) card.append(el('article',{ class:'report audit-row' },
             el('strong',{},t(labels[item.action] ?? item.action)),
-            el('p',{ class:'muted fine',dir:'auto' },'@' + item.username + ' · ' + roomTime(item.created)),
+            el('p',{ class:'muted fine',dir:'auto' },(item.username ? '@' + item.username : '—') + ' · ' +
+                new Intl.DateTimeFormat(lang(),{ dateStyle:'medium',timeStyle:'short' }).format(item.created*1000)),
             el('code',{ class:'audit-id',dir:'ltr' },item.target)));
         if (!result.audit.length) card.append(el('p',{ class:'muted' },t('none')));
+        if (result.older || result.newer) card.append(pager());
     }
     return card;
 }

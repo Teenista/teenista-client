@@ -18,7 +18,12 @@ function skinImage(key,eager=false) {
     return el('img',{ src:imageUrl('marketSkinImage',{ id:key }),alt:'',decoding:'async',loading:eager ? 'eager' : 'lazy' });
 }
 
-export function mountMarket(main,{ api,ask,notify,onEquip,invite,settings,nfts,mine }) {
+export function backgroundUrl(id,thumb=false) {
+    const key = Number.isInteger(id) && id>=0 && id<=123 ? id : 0;
+    return 'backgrounds-v66/'+(thumb ? 'thumb-' : '')+key+'.webp';
+}
+
+export function mountMarket(main,{ api,ask,notify,onEquip,onBackground,invite,settings,nfts,mine,initial }) {
     const balance = el('strong',{ class:'market-balance','aria-live':'polite' },t('loading'));
     const grid = el('div',{ class:'market-grid' });
     const owned=button(t('marketOwned'),() => { view='owned';page=0;load(); },{icon:'market'});
@@ -33,19 +38,81 @@ export function mountMarket(main,{ api,ask,notify,onEquip,invite,settings,nfts,m
     const characters=el('div',{class:'market-section'},defaultCard,shelf,resultLine,grid,nav);
     const catalog=el('div',{class:'market-section',hidden:true});
     const tabs=el('div',{class:'store-tabs',role:'group','aria-label':t('market')},
-        button(t('charactersStore'),()=>select(false),{icon:'market'}),
-        button(t('nftStore'),()=>select(true),{icon:'gift',class:'button nft-entry'}));
+        button(t('charactersStore'),()=>select('characters'),{icon:'market'}),
+        button('NFT',()=>select('nft'),{icon:'gift',class:'button nft-entry'}),
+        button(t('backgroundsStore'),()=>select('backgrounds'),{icon:'photo',class:'button background-entry'}));
     const layout=el('div',{class:'market-page'},headline,wallet,tabs,characters,catalog);
-    function select(isNft) {
-        characters.hidden=isNft;
-        catalog.hidden=!isNft;
-        [...tabs.children].forEach((tab,i)=>tab.setAttribute('aria-pressed',String(Boolean(i)===isNft)));
-        headline.lastElementChild.replaceWith(isNft?collection:owned);
-        if (!isNft) return load();
+    const ownedBackgrounds = button(t('marketOwned'),()=>select('backgrounds',true),{icon:'photo'});
+    function select(section,onlyOwned=false) {
+        const isNft=section==='nft', isBackground=section==='backgrounds';
+        characters.hidden=isNft || isBackground;
+        catalog.hidden=!characters.hidden;
+        const active=isNft ? 1 : isBackground ? 2 : 0;
+        [...tabs.children].forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===active)));
+        headline.lastElementChild.replaceWith(isNft ? collection : isBackground ? ownedBackgrounds : owned);
+        catalog.replaceChildren();
+        if (!characters.hidden) return load();
         ++loading;
         const host=el('div',{class:'market-catalog'},t('loading'));
         catalog.replaceChildren(host);
-        nfts(host,()=>select(true)).catch(error=>host.replaceChildren(errorText(error),button(t('retry'),()=>select(true))));
+        const retry=()=>select(section,onlyOwned);
+        const request=isBackground ? backgrounds(host,onlyOwned) : nfts(host,retry);
+        request.catch(error=>host.replaceChildren(errorText(error),button(t('retry'),retry)));
+    }
+
+    async function backgrounds(host,onlyOwned) {
+        const data=await api('backgrounds');
+        if (!host.isConnected) return;
+        const filters=el('div',{class:'market-filters'});
+        const list=el('div',{class:'background-grid'});
+        const pages=el('div',{class:'market-pagination'});
+        let current=0,busy=false;
+        const label=id=>id ? t('backgroundName')+' '+number(id) : t('defaultBackground');
+        const image=(id,thumb)=>el('img',{src:backgroundUrl(id,thumb),alt:label(id),
+            class:'background-preview',loading:thumb && id>5?'lazy':'eager',decoding:'async'});
+        async function choose(item) {
+            if (busy || item.id===data.equipped) return;
+            busy=true;
+            const buy=!item.owned;
+            try {
+                if (buy && !await ask(label(item.id),t('confirmBackground').replace('{xp}',number(item.price)),
+                    t('buyBackground'),image(item.id,false))) return;
+                if (!host.isConnected) return;
+                list.setAttribute('aria-busy','true');
+                const result=await api('background',{id:item.id,action:buy?'buy':'wear',price:item.price});
+                onBackground(result);
+                if (!host.isConnected) return;
+                item.owned=true;
+                Object.assign(data,result);
+                paint();
+                notify(t('backgroundApplied'));
+            } catch(error) { notify(errorText(error)); }
+            finally { busy=false;list.removeAttribute('aria-busy'); }
+        }
+        function paint() {
+            balance.textContent=number(data.xp)+' XP';
+            const visible=data.items.filter(item=>!onlyOwned || item.owned);
+            const size=12;
+            filters.replaceChildren(...[false,true].map(value=>el('button',{type:'button',
+                'aria-pressed':String(value===onlyOwned),onclick:()=>{ onlyOwned=value;current=0;paint(); }},
+                t(value?'marketMine':'marketAll'))));
+            list.replaceChildren(...visible.slice(current*size,(current+1)*size).map(item=>{
+                const active=item.id===data.equipped;
+                return el('button',{type:'button',class:'background-tile','data-background':item.id,
+                    'aria-pressed':String(active),disabled:active,onclick:()=>choose(item)},
+                    image(item.id,true),el('span',{class:'background-meta'},
+                        el('strong',{},label(item.id)),el('small',{dir:'auto'},item.price ? number(item.price)+' XP' : t('free'))),
+                    el('span',{class:'background-action'},active?icon('tick',15):null,
+                        t(active?'equippedSkin':item.owned?'wearSkin':'buyBackground')));
+            }));
+            const change=delta=>{ current+=delta;paint();filters.scrollIntoView({block:'start'}); };
+            pages.hidden=visible.length<=size;
+            pages.replaceChildren(button(t('back'),()=>change(-1),{disabled:!current}),
+                el('bdi',{dir:'ltr'},number(current+1)+' / '+number(Math.ceil(visible.length/size))),
+                button(t('next'),()=>change(1),{disabled:(current+1)*size>=visible.length}));
+        }
+        host.replaceChildren(filters,list,pages);
+        paint();
     }
     main.replaceChildren(layout);
     let view = 'all', page = 0, loading = 0, updating = false;
@@ -115,7 +182,7 @@ export function mountMarket(main,{ api,ask,notify,onEquip,invite,settings,nfts,m
         } finally { if (revision === loading) grid.removeAttribute('aria-busy'); }
     }
 
-    select(false);
+    select(initial);
 }
 
 export async function makeMarketAdmin(api,form,notify,reload,settings) {

@@ -882,3 +882,88 @@ html[data-ag]:lang(fa) { font-family: var(--ag-fa); }
 [data-ag] .venue-emoji { height:min(310px,40dvh); overflow:auto; padding:10px 12px max(10px,var(--safe-bottom)); }
 [data-ag] .venue-emoji .emoji-picker-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(36px,1fr)); }
 [data-ag] .venue-composer .emoji-toggle { background:transparent; color:var(--venue); }
+
+/* Administration */
+[data-ag] .admin-workspace { container-type:inline-size; }
+[data-ag] .admin-workspace > :is(.dashboard-stats,.dashboard-tabs,.admin-records,.market-admin,.admin-grid) {
+    width:100%;max-width:72rem;margin-inline:auto;min-width:0;
+}
+[data-ag] .admin-workspace .dashboard-stats { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px; }
+[data-ag] .admin-workspace .dashboard-stats > div {
+    border-radius:18px;background:linear-gradient(140deg,#312646,#211d2c);padding:14px;min-width:0;
+}
+[data-ag] .admin-workspace .dashboard-stats dd { color:var(--ag-violet);font-size:1.35rem;font-weight:700;overflow-wrap:anywhere; }
+[data-ag] .admin-workspace .dashboard-tabs { flex-wrap:wrap;gap:4px;padding:6px;border-radius:22px;height:auto;overflow:visible; }
+[data-ag] .admin-workspace .dashboard-tabs button {flex:1 0 auto;min-height:42px;}
+[data-ag] .admin-switcher { display:none; }
+[data-ag] .admin-workspace :is(.card,.stack,form,.field,.report,.actions,.person,.person>div,input,textarea,select) { min-width:0;max-width:100%;overflow-wrap:anywhere; }
+[data-ag] .admin-workspace :is(.actions,.venue-admin-row) {flex-wrap:wrap;gap:8px;}
+[data-ag] .admin-workspace .actions button {white-space:normal;min-height:42px;}
+[data-ag] .admin-workspace .admin-records:not(.audit-log) .report {padding:16px 0 6px;border-top:1px solid var(--ag-rule);}
+[data-ag] .admin-workspace :is(.admin-grid,.market-admin) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-items:start;gap:16px;}
+@container (max-width: 780px) {
+    [data-ag] .admin-workspace .dashboard-tabs { display:none; }
+    [data-ag] .admin-workspace .admin-switcher {display:block;width:100%;margin-block:14px;min-height:48px;padding-inline:14px;color:var(--ag-nav-on);background:var(--ag-base-solid);border:1px solid #c5acff55;border-radius:16px;}
+    [data-ag] .admin-workspace :is(input,textarea,select) {font-size:16px;}
+}
+@container (max-width: 540px) {
+    [data-ag] .admin-workspace .dashboard-stats {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
+    [data-ag] .admin-workspace .dashboard-stats > div {padding:9px 10px;}
+    [data-ag] .admin-workspace .card {padding:14px;}
+    [data-ag] .admin-workspace .actions button {flex:1 1 105px;}
+    [data-ag] .admin-workspace .form-grid {grid-template-columns:minmax(0,1fr);}
+}
+
+[data-ag] .audit-controls { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-width:100%; }
+[data-ag] .audit-controls button { min-height:42px;min-width:0;padding:6px 12px;font-size:.86rem;white-space:normal; }
+[data-ag] .audit-controls button:nth-child(2) { color:var(--ag-violet);background:#b795ff19; }
+[data-ag] .audit-log { gap:10px; }
+[data-ag] .audit-log :is(.audit-row,.item) {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 12px;
+    padding:12px 14px;border:1px solid var(--ag-rule);border-radius:15px;background:#15121f85;
+    min-width:0;overflow-wrap:anywhere;
+}
+[data-ag] .audit-log :is(.audit-row,.item) strong { color:var(--ag-nav-on);font-size:.95rem;min-width:0; }
+[data-ag] .audit-log :is(p,small,code) { margin:0;color:var(--ag-sub);font-size:.8rem; }
+[data-ag] .audit-log code { font:12px/1.6 monospace;overflow-wrap:anywhere;grid-column:1/-1;text-align:start; }
+@media(max-width:620px) {
+    [data-ag] .audit-log :is(.audit-row,.item) {grid-template-columns:minmax(0,1fr);gap:4px;padding:11px;}
+    [data-ag] .audit-controls {width:100%;}
+    [data-ag] .audit-controls button {padding-inline:4px;}
+}
+
+/* Keep the interaction layer at viewport resolution even at street-level zoom. */
+[data-ag] .map-stage .map-viewport > .city-map {
+    display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;background:transparent;
+}
+[data-ag] .map-controls button:disabled {opacity:.48;cursor:default;}
+
+[data-ag] .app-shell #main .store-tabs .button {min-width:0;gap:5px;min-height:44px;}
+[data-ag] .background-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px;margin-block:16px;}
+[data-ag] .background-grid[aria-busy=true] {opacity:.7;pointer-events:none;}
+[data-ag] .background-grid .background-tile {
+    display:grid;min-width:0;align-content:start;gap:10px;padding:7px;overflow:hidden;
+    border-radius:19px;background:var(--ag-base-raised);border:1px solid var(--ag-rule);color:var(--ag-ink);
+}
+[data-ag] .background-grid .background-tile[aria-pressed=true] {opacity:1;border-color:var(--ag-violet);background:#302343;}
+[data-ag] .background-preview {display:block;width:100%;aspect-ratio:1674/871;object-fit:cover;border-radius:13px;}
+[data-ag] .background-meta,[data-ag] .background-action {display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 4px;font-size:14px;}
+[data-ag] .background-meta small {font-size:12px;color:var(--ag-mint);white-space:nowrap;}
+[data-ag] .background-action {justify-content:center;background:#c5acff15;color:var(--ag-violet);border-radius:12px;min-height:36px;font-weight:600;}
+[data-ag] .background-tile[aria-pressed=true] .background-action {background:var(--ag-selected);color:var(--ag-ink);}
+@media(max-width:600px) {
+    [data-ag] .app-shell #main .store-tabs .button {flex-direction:column;font-size:12px;gap:3px;padding:7px 1px;}
+    [data-ag] .background-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+    [data-ag] .background-meta,[data-ag] .background-action {font-size:12px;flex-wrap:wrap;}
+    [data-ag] .background-meta small {font-size:11px;}
+}
+
+[data-ag] .city-map .plot-grid { display:none;opacity:.42; }
+[data-ag] .city-map.street-zoom .plot-grid { display:block; }
+
+[data-ag] .map-viewport .map-surface {inset:0;width:auto;height:auto;will-change:auto;pointer-events:none;}
+[data-ag] .map-viewport .map-surface .map-raster {display:none;}
+[data-ag] .map-viewport .map-surface canvas {position:absolute;top:0;left:0;max-width:none;will-change:transform;}
+
+[data-ag] .background-preview {background:linear-gradient(130deg,#42345f,#291d3e);}
+[data-ag] .audit-log .audit-row p {overflow-wrap:anywhere;}

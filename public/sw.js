@@ -1,20 +1,20 @@
-importScripts('./push-crypto-v65.js');
+importScripts('./push-crypto-v66.js');
 const {localRead,verifyDevices,decrypt} = self.pushCrypto;
-const release = '65';
+const release = '66';
 const cacheName = 'gap-shell-v'+release;
-const shell = ['./social64-v65.js','./','./app-v65.js','./crypto-v65.js','./gif-v65.js','./i18n-v65.js','./ui-v65.js','./style.css','./manifest.php',
-    './conversation.css','./community.css','./avatar-editor-v65.js','./promenade.svg','./teenista-logo.ico','./teenista-logo-192.png',
-    './teenista-logo-512.png','./teenista-logo-maskable.png','./teenista-logo-touch.png','./voice-v65.js','./playback-v65.js','./updates.css','./chat-updates.css',
-    './city-characters-v65.js','./city-explorer-v65.js','./story-interactions-v65.js','./city-updates.css','./mobile-polish.css','./media-studio-v65.js',
-    './character-market-v65.js','./character-market.css','./map-motion-v65.js','./referral-v65.js','./mobile-layout.css',
-    './media-transfer-v65.js','./chat-media.css','./teenista-theme.css','./primary-nav-v65.js','./primary-nav.css',
-    './neon-coast.css','./neon-coast-cover.webp','./music-v65.js','./music-storage-v65.js','./music.css','./fluid-glass.css','./sign-in.css',
-    './teenista-logo-transparent.png','./auth-city-art.webp','./afterglow-v65.css','./afterglow-mark.png',
+const shell = ['./social64-v66.js','./','./app-v66.js','./crypto-v66.js','./gif-v66.js','./i18n-v66.js','./ui-v66.js','./style.css','./manifest.php',
+    './conversation.css','./community.css','./avatar-editor-v66.js','./promenade.svg','./teenista-logo.ico','./teenista-logo-192.png',
+    './teenista-logo-512.png','./teenista-logo-maskable.png','./teenista-logo-touch.png','./voice-v66.js','./playback-v66.js','./updates.css','./chat-updates.css',
+    './city-characters-v66.js','./city-explorer-v66.js','./story-interactions-v66.js','./city-updates.css','./mobile-polish.css','./media-studio-v66.js',
+    './character-market-v66.js','./character-market.css','./map-motion-v66.js','./referral-v66.js','./mobile-layout.css',
+    './media-transfer-v66.js','./chat-media.css','./teenista-theme.css','./primary-nav-v66.js','./primary-nav.css',
+    './neon-coast.css','./neon-coast-cover.webp','./music-v66.js','./music-storage-v66.js','./music.css','./fluid-glass.css','./sign-in.css',
+    './teenista-logo-transparent.png','./auth-city-art.webp','./afterglow-v66.css','./afterglow-mark.png',
     './fonts/Inter-400.woff2','./fonts/Inter-700.woff2',
-    './community-rooms.css','./interface.css','./room-panels-v65.js','./direct-night.webp','./Vazirmatn.woff2',
-    './chat-header-v65.js','./chat-motion.css','./app-layout.css','./conversation-motion.css','./message-tools.css','./message-menu-v65.js','./chat-surfaces.css',
-    './media-cache-v65.js','./refinements.css','./offline-store-v65.js','./offline-view-v65.js','./offline-sync-v65.js','./offline-channels.css',
-    './sticker-packs-v65.js','./sticker-packs.css','./emoji-picker-v65.js','./emoji-art-v65.js','./emoji-appearance-v65.js','./emoji-catalog-v65.js','./vendor/fflate-0.8.2.js'];
+    './community-rooms.css','./interface.css','./room-panels-v66.js','./direct-night.webp','./Vazirmatn.woff2',
+    './chat-header-v66.js','./chat-motion.css','./app-layout.css','./conversation-motion.css','./message-tools.css','./message-menu-v66.js','./chat-surfaces.css',
+    './media-cache-v66.js','./refinements.css','./offline-store-v66.js','./offline-view-v66.js','./offline-sync-v66.js','./offline-channels.css',
+    './sticker-packs-v66.js','./sticker-packs.css','./emoji-picker-v66.js','./emoji-art-v66.js','./emoji-appearance-v66.js','./emoji-catalog-v66.js','./vendor/fflate-0.8.2.js'];
 // The SVG is immutable and independent of the app shell. Shell upgrades
 // never delete this cache, so it remains available without the network.
 const mapPath = './Teenista-Afterglow.svg';
@@ -64,7 +64,8 @@ self.addEventListener('install', event => event.waitUntil((async () => {
             throw new Error('Incomplete Teenista release '+release);
         }
         const emojiData = new URL('./emoji-data.js?v=54',self.registration.scope);
-        const savedEmoji = await caches.match(emojiData.href,{ cacheName:'gap-shell-v64' }) ??
+        const savedEmoji = await caches.match(emojiData.href,{ cacheName:'gap-shell-v65' }) ??
+            await caches.match(emojiData.href,{ cacheName:'gap-shell-v64' }) ??
             await caches.match(emojiData.href,{ cacheName:'gap-shell-v63' }) ??
             await caches.match(emojiData.href,{ cacheName:'gap-shell-v62' }) ??
             await caches.match(emojiData.href,{ cacheName:'gap-shell-v61' }) ??
