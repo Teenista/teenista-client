@@ -27,7 +27,7 @@ export function createOfflineSync(api,active) {
         const trusted = new Set();
         for (const sender of devices.values()) {
             try {
-                await verifyDevices(owner,[sender],()=>false);
+                await verifyDevices(owner,[sender]);
                 trusted.add(sender.id);
             } catch { /* Leave untrusted messages for the normal conversation. */ }
         }

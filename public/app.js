@@ -1,3 +1,4 @@
+import {createSocial,rank} from './social64.js';
 import { t, lang, setLanguage, errorText } from './i18n.js?v=59';
 import { optionRow,optionGroup,channelTitle, messageText, el, icon, avatar, button, field, filePicker, searchInput, svg, buildMap, paintResidents, cityMapAsset } from './ui.js?v=59';
 import { identity, fingerprint, verifyDevices, uniqueId, encrypt, decrypt, localRead, localWrite, resetIdentity, base64, bytes } from './crypto.js?v=58';
@@ -31,7 +32,9 @@ const dialog = document.querySelector('#dialog');
 const toast = document.querySelector('#toast');
 const stickerPanel = createStickerPanel({ api,present:showDialog,handle,account:() => status.boot?.user?.id });
 const music = createMusic({ dialog,present:showDialog,account:() => status.boot?.user?.id,notify:showToast,forward:forwardTrack });
-const roomPanels = createRoomPanels({ api,openHandle,present:showDialog,form,row:settingRow,notify:showToast,handle,close:closeDialog,ask,
+const social64=createSocial({api,show:showDialog,close:closeDialog,ask,notify:showToast,handle,
+    current:()=>status.boot?.user,openProfile,openHandle,badge,titleOf});
+const roomPanels = createRoomPanels({ api,openHandle,badge,forwardPost,present:showDialog,form,row:settingRow,notify:showToast,handle,close:closeDialog,ask,
     account:() => status.boot?.user?.id,rooms:() => status.rooms,openRoom,refreshRooms:syncRooms,
     mountChannel,offline:() => offlineMode,offlineFeed,rememberFeed:rememberChannelFeed,reconnect:init,
     playTrack:(track,back) => music.showPlayer(track,{ tracks:()=>[track],back,single:true }),cropPhoto:cropRoomPhoto });
@@ -71,7 +74,7 @@ let handledRoomLink = false;
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const time = () => Math.floor(Date.now() / 1000);
-const appVersion = 63;
+const appVersion = 64;
 let sessionEpoch = 0, sessionCheck, identityRetryAt = 0;
 let offlineMode = false, offlineRun = 0, offlineRoomList, offlineChannelList, offlineSnapshot, channelSurface;
 const offlineSync = createOfflineSync(api,(owner,device) =>
@@ -896,7 +899,7 @@ function badge(profile) {
     const entry = status.boot?.badges?.find(item => item.id === profile?.badge);
     const bow = profile?.gender === 'woman' ? el('span',{ class:'profile-bow',role:'img','aria-label':t('bow') },
         el('i',{}),el('b',{}),el('i',{})) : null;
-    return [entry ? el('img', { class:'badge',src:'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(entry.svg),
+    return [rank(profile),entry ? el('img', { class:'badge',src:'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(entry.svg),
         alt:entry.label }) : null,bow];
 }
 
@@ -977,7 +980,7 @@ function shell() {
         renderTweets(main,seq);
     }
     else if (status.tab === 'contacts') renderContacts(main).catch(handle);
-    else if (status.tab === 'market') mountMarket(main,{ api,ask,notify:showToast,invite:() => openReferrals().catch(handle),
+    else if (status.tab === 'market') mountMarket(main,{ api,ask,notify:showToast,nfts:()=>social64.shop().catch(handle),invite:() => openReferrals().catch(handle),
         settings:() => go('profile'),onEquip:result => Object.assign(status.boot.user,{ xp:result.xp,outfit:result.equipped }) });
     else if (status.tab === 'profile') {
         renderProfile(main);
@@ -1280,9 +1283,9 @@ async function renderMap(panel, selecting) {
         point.classList.add('selected');
         info.classList.toggle('map-detail-selected',Boolean(plot.occupant));
         info.replaceChildren(el('div',{ class:'map-resident-info' },
-            el('strong',{ dir:'auto' },plot.occupant ? titleOf(plot) : plot.label),
+            el('strong',{ dir:'auto' },plot.occupant ? titleOf(plot) : plot.label,badge(plot)),
             el('div',{ class:'muted fine',dir:'auto' },plot.username ? '@'+plot.username : t(plot.available ? 'available' : 'occupied'))),
-        plot.occupant ? button(t('profile'),() => openProfile(plot.occupant,plot.id).catch(handle),
+        plot.occupant && !choosing ? button(t('profile'),() => openProfile(plot.occupant,plot.id).catch(handle),
             { class:'button primary map-profile-button',icon:'user' }) : null);
     };
     const { map,picture } = buildMap(data.design,{ afterglow:!choosing });
@@ -1314,10 +1317,11 @@ async function renderMap(panel, selecting) {
     let residentSignature = '';
     let blockedUntil = 0;
     let intent = null;
-    let explorer;
+    let explorer,layoutVenues;
     const queueResidents = (wait = 330) => {
         syncHomePin();
         explorer?.paint();
+        layoutVenues?.();
         clearTimeout(viewTimer);
         viewTimer = undefined;
         controller?.abort();
@@ -1332,7 +1336,7 @@ async function renderMap(panel, selecting) {
             if (!panel.isConnected || Date.now() < blockedUntil) return;
             const view = mapView(map);
             if (!choosing) mapMemory = { x:view.x+view.width/2,y:view.y+view.height/2,span:Math.min(view.width,view.height) };
-            const bounds = { left:Math.floor(view.x),top:Math.floor(view.y),...(intent ? {intent} : {}),
+            const bounds = { ...(choosing?{choosing:1}:{}),left:Math.floor(view.x),top:Math.floor(view.y),...(intent ? {intent} : {}),
                 right:Math.min(1024,Math.ceil(view.x+view.width)),
                 bottom:Math.min(1024,Math.ceil(view.y+view.height)) };
             const request = new AbortController();
@@ -1344,7 +1348,7 @@ async function renderMap(panel, selecting) {
                 if (residentSignature !== signature) {
                     residentSignature = signature;
                     visibleResidents = result.plots.filter(plot => plot.occupant);
-                    residentsButton.hidden = !visibleResidents.length;
+                    residentsButton.hidden = choosing || !visibleResidents.length;
                     nearby.replaceChildren(...visibleResidents.slice(0,3).map(plot => avatar({ ...plot,id:plot.occupant })));
                     if (!choosing && !selectedPlot) info.replaceChildren(el('div',{ class:'map-resident-info' },
                         el('strong',{},cityName),el('small',{ class:'muted' },t('nearbyCount').replace('{count}',new Intl.NumberFormat(lang()).format(visibleResidents.length)))));
@@ -1512,6 +1516,7 @@ async function renderMap(panel, selecting) {
         const span = Math.min(mapView(map).width,mapView(map).height);
         mapZoom(map,mapMemory.span/span,mapMemory);
     }
+    if (!choosing && !cachedOnly) layoutVenues=social64.mountVenues(map,panel);
     refreshMapResidents = () => { if (!panning()) queueResidents(); };
     queueResidents(0);
 }
@@ -1561,6 +1566,7 @@ async function openHandle(handleText,control) {
 async function openProfile(id, plot = null, expanded = false, resolved = null) {
     const user = status.boot.user;
     const profile = id === user.id ? user : resolved ?? await api('profile',undefined,{ id });
+    const gifts=social64.collection(profile.id).catch(error=>{handle(error);return [];});
     const actions = [];
     if (profile.id !== user.id) {
         if (profile.relation === 'accepted') {
@@ -1617,7 +1623,7 @@ async function openProfile(id, plot = null, expanded = false, resolved = null) {
     const location = plot || (profile.relation==='accepted' ? profile.home : null);
     let activeTab = 'overview';
     const tabs = el('div',{ class:'profile-tabs',role:'group','aria-label':t('profile') },
-        ...[['overview','overview'],['posts','profileTabPosts'],['media','profileMedia'],['music','profileMusic']].map(([value,label]) =>
+        ...[['overview','overview'],['gifts','gifts'],['posts','profileTabPosts'],['media','profileMedia'],['music','profileMusic']].map(([value,label]) =>
             el('button',{ type:'button','data-view':value,'aria-pressed':String(value==='overview'),
                 onclick:() => show(value) },t(label))));
     const pin = el('div',{ class:'profile-pinned-track',hidden:true });
@@ -1635,7 +1641,13 @@ async function openProfile(id, plot = null, expanded = false, resolved = null) {
     function show(section) {
         activeTab = section;
         for (const control of tabs.children) control.setAttribute('aria-pressed',String(control.dataset.view===section));
-        if (section==='overview') {
+        if (section==='gifts') {
+            panel.replaceChildren(el('p',{class:'muted'},t('loading')));
+            gifts.then(items=>{
+                if (activeTab!=='gifts' || !panel.isConnected) return;
+                panel.replaceChildren(social64.gallery(items,profile.id,()=>openProfile(profile.id,null,true).catch(handle)));
+            });
+        } else if (section==='overview') {
             panel.replaceChildren(character(),pin,...(location ? [city()] : []),receivedAnswers(profile.requestAnswers) ?? '');
         } else if (section==='music') {
             if (!musicContext) {
@@ -1690,11 +1702,16 @@ async function openProfile(id, plot = null, expanded = false, resolved = null) {
                     button(t('back'),() => draw(full,activeTab))),'sheet') },
                     el('span',{class:'mutual-avatars'},mutual.people.slice(0,3).map(friend=>avatar(friend))),
                     number.format(mutual.count)+' '+t('mutualFriends').toLowerCase(),icon('arrow',17)) : null,
+                profile.id!==user.id ? social64.giftButton(profile) : null,
                 featured.length || (!full && options) ? el('div',{ class:'profile-hero-actions' },...featured,!full && options ? options : null) : null));
         showDialog(t('profile'),el('div',{ class:'profile-view profile-player' },summary,
             full ? el('div',{ class:'profile-body' },tabs,panel) :
                 button(t('profileFull'),() => draw(true),{ icon:'launch',class:'text-button profile-open-full' })),
             'profile-sheet '+(full ? 'profile-expanded' : 'profile-quick'));
+        gifts.then(items=>{
+            if (summary.isConnected) social64.orbit(summary.querySelector('.profile-hero-avatar-line'),items,profile.id,
+                ()=>openProfile(profile.id,plot,full).catch(handle));
+        });
         if (full) show(section);
     }
 
@@ -1799,7 +1816,7 @@ async function changeRelationship(profile,mode) {
 async function openBlockedPeople() {
     const { people } = await api('blockedPeople');
     const items = people.map(profile => el('div',{ class:'directory-row' },
-        el('span',{ dir:'auto' },titleOf(profile)),
+        el('span',{ dir:'auto' },titleOf(profile),badge(profile)),
         actionButton('unblock',async () => {
             await api('socialChange',{ user:profile.id,mode:'unblock' });
             await openBlockedPeople();
@@ -2130,7 +2147,7 @@ async function renderContacts(main) {
     saved = new Set(data.contacts.map(profile => profile.id));
     entries = [...new Map([...friends,...data.contacts].map(profile => [profile.id,profile])).values()];
     main.append(el('div',{ class:'setting-group option-group directory-links' },
-        status.boot.settings.groups ? settingRow('newGroup','people',() => openGroup().catch(handle)) : null,
+        status.boot.settings.groups && status.boot.settings.groupCreation ? settingRow('newGroup','people',() => openGroup().catch(handle)) : null,
         settingRow('channelDirectory','broadcast',() => roomPanels.channels().catch(handle))));
     main.append(list);
     find(setSearch.value);
@@ -2335,6 +2352,7 @@ function renderProfile(main) {
             settingRow('channelDirectory','broadcast',()=>roomPanels.channels().catch(handle)),
             settingRow('notifications','bell',() => openNotifications().catch(handle)),
             settingRow('dataStorage','storage',() => openDataStorage().catch(handle)),
+            settingRow('myNfts','gift',()=>social64.mine().catch(handle)),
             settingRow('savedMusic','music',() => music.showLibrary({ saved:true,tracks:() => [] }).catch(handle)),
             settingRow('profilePosts','photo',() => openOwnFeed(user))
         ]),
@@ -2700,7 +2718,7 @@ function showStory(profile,stories,index) {
     const send = canReply ? el('button',{ type:'submit',class:'icon-button story-send',
         'aria-label':t('send'),title:t('send') },icon('plane',20)) : null;
     const interact = () => {
-        const panel = createInteractionPanel(story.id,api,{ actionButton,form,handle,back:()=>showStory(profile,stories,index) });
+        const panel = createInteractionPanel(story.id,api,{ actionButton,form,handle,badge,back:()=>showStory(profile,stories,index) });
         showDialog(t('storyInteractions'),panel.root,'sheet');
         panel.load().catch(error => {
             if (panel.root.isConnected) panel.root.querySelector('.interaction-content').textContent = errorText(error);
@@ -3056,7 +3074,7 @@ async function newMessage() {
     showDialog(t('newMessage'),el('div',{ class:'stack' },
         el('div',{ class:'search-box' },icon('search',17),search),
         el('div',{ class:'setting-group option-group compose-choices' },
-            status.boot.settings.groups ? settingRow('newGroup','people',() => openGroup().catch(handle)) : null,
+            status.boot.settings.groups && status.boot.settings.groupCreation ? settingRow('newGroup','people',() => openGroup().catch(handle)) : null,
             settingRow('channelDirectory','broadcast',() => roomPanels.channels().catch(handle)),
             settingRow('newContact','plus',addContact),
             settingRow('findNeighbors','map',() => { closeDialog(); go('map'); })),
@@ -3079,7 +3097,7 @@ function renderChats(main) {
     });
     const filters = el('div',{ class:'room-filters',role:'group','aria-label':t('chats') },
         ...['allChats','directChats','groupChats','unreadChats'].map(key =>
-            el('button',{ type:'button',class:'filter-chip', 'data-filter':key,
+            el('button',{ type:'button',class:'filter-chip', 'data-filter':key,hidden:key==='groupChats' && !status.boot.settings.groups,
                 'aria-pressed':String(status.roomFilter === key),onclick:() => {
                     status.roomFilter = key;
                     roomsScroll = list.scrollTop = 0;
@@ -3158,7 +3176,7 @@ function paintStoryTray() {
         ...status.stories.filter(entry => entry.profile.id!==user.id).map(entry =>
             el('button',{ type:'button',class:'story-tile',onclick:() => open(entry) },
                 el('span',{ class:'story-ring story-has-content' },avatar(entry.profile),ring(entry.stories)),
-                el('span',{ class:'story-tile-name',dir:'auto' },entry.profile.alias || entry.profile.first || titleOf(entry.profile)))));
+                el('span',{ class:'story-tile-name',dir:'auto' },entry.profile.alias || entry.profile.first || titleOf(entry.profile),badge(entry.profile)))));
 }
 
 async function syncStoryTray() {
@@ -3194,7 +3212,7 @@ async function updatePreview(element, room) {
     const owner = status.boot?.user?.id;
     if (!own || !message || !owner) return;
     try {
-        await verifyDevices(owner,[{ id:message.device,user:message.sender,publicKey:message.publicKey }], () => false);
+        await verifyDevices(owner,[{ id:message.device,user:message.sender,publicKey:message.publicKey }]);
         const { header } = await decrypt(room.id,message,own,message.ciphertext);
         if (!element.isConnected || status.boot.user?.id !== owner) return;
         const preview = header.type === 'text' && typeof header.text === 'string' ?
@@ -3297,7 +3315,7 @@ function updateRoomItem(item,room) {
 
     const summary = item.querySelector('.room-summary');
     const previewKey = JSON.stringify([lang(),room.latest,room.preview?.iv,status.key?.id]);
-    const signature = JSON.stringify([previewKey,room.latest_at,titleOf(room),room.badge,room.gender,
+    const signature = JSON.stringify([previewKey,room.latest_at,titleOf(room),room.badge,room.userRank,room.gender,
         room.pinned,room.muted,room.unread,room.marked]);
     if (summary.dataset.signature === signature) return;
     summary.dataset.signature = signature;
@@ -3465,7 +3483,7 @@ function openRoomMenu(room,row,contact) {
     const transcript = el('div',{ class:'room-peek-transcript' },copy);
     const preview = el('section',{ class:'room-peek' },
         el('div',{ class:'room-peek-heading' },avatar(room),
-            el('div',{ class:'room-peek-person' },el('strong',{dir:'auto'},titleOf(room)),
+            el('div',{ class:'room-peek-person' },el('strong',{dir:'auto'},titleOf(room),badge(room)),
                 el('small',{},room.peer ? seenLabel(room.last_seen,Boolean(Number(room.online))) : groupPresence(room))),
             badge(room)),
         transcript);
@@ -3515,9 +3533,16 @@ async function syncRooms() {
     const previous = new Map(status.rooms.map(room => [room.id,room]));
     const reset = serverChatGeneration !== undefined && updated.chatGeneration !== serverChatGeneration;
     serverChatGeneration = updated.chatGeneration;
+    if (typeof updated.groups==='boolean') {
+        status.boot.settings.groups=updated.groups;
+        status.boot.settings.groupCreation=updated.groupCreation;
+        if (!updated.groups && status.roomFilter==='groupChats') status.roomFilter='allChats';
+        const groups=document.querySelector('.filter-chip[data-filter=groupChats]');
+        if (groups) groups.hidden=!updated.groups;
+    }
     status.rooms = updated.rooms;
     const shelfRooms = updated.rooms.map(room=>({
-        id:room.id,peer:room.peer,name:titleOf(room),username:room.username,gender:room.gender,badge:room.badge,
+        id:room.id,peer:room.peer,name:titleOf(room),username:room.username,gender:room.gender,badge:room.badge,userRank:room.userRank,
         avatar:room.avatar,group_photo:room.group_photo,latest:room.latest,latest_at:room.latest_at,
         latest_sender:room.latest_sender,preview:room.preview,unread:room.unread,marked:room.marked,pinned:room.pinned,muted:room.muted,
     }));
@@ -3542,7 +3567,18 @@ async function syncRooms() {
     const incoming = status.rooms.find(room => previous.has(room.id) &&
         Number(room.latest)>Number(previous.get(room.id).latest) && room.latest_sender !== sender &&
         Number(room.unread)>0 && !Number(room.muted) && room.id!==status.room);
-    if (incoming) showToast(t('newMessage') + ' · ' + titleOf(incoming));
+    if (incoming) {
+        const epoch = sessionEpoch, seq = incoming.latest;
+        const eligible = () => epoch===sessionEpoch && !document.hidden && status.room!==incoming.id &&
+            status.rooms.some(r=>r.id===incoming.id && r.latest===seq && Number(r.unread)>0 && !Number(r.muted));
+        setTimeout(async () => {
+            if (!eligible()) return;
+            try {
+                const {item} = await api('pushPreview',undefined,{room:incoming.id,seq});
+                if (item && eligible()) showToast(t('newMessage') + ' · ' + titleOf(incoming));
+            } catch { /* Offline or no longer a member. */ }
+        },5000);
+    }
     updateRooms();
     const current = status.rooms.find(room => room.id === status.room);
     if (status.room && !current) {
@@ -3562,9 +3598,9 @@ async function syncRooms() {
     if (current) {
         applyChatTheme(stage,current.theme);
         const title = document.querySelector('.chat-person strong');
-        if (title && title.dataset.name !== titleOf(current)) {
+        if (title && title.dataset.name !== [titleOf(current),current.userRank,current.badge].join(':')) {
             title.replaceChildren(el('span',{ class:'truncate' },titleOf(current)),...badge(current).filter(Boolean));
-            title.dataset.name = titleOf(current);
+            title.dataset.name = [titleOf(current),current.userRank,current.badge].join(':');
         }
         paintPresence(stage,current);
         const presence = document.querySelector('#room-presence');
@@ -3874,7 +3910,7 @@ function openConversationTools(room) {
     const command = ({label,glyph,run}) => menuAction(label,glyph,run,{ danger:glyph==='trash' });
     const details = current.peer ? () => openProfile(current.peer) : () => roomPanels.groupPanel(current.id);
     const identity = el('button',{ type:'button',class:'option-identity',onclick:() => details().catch(handle) },
-        avatar(current),el('span',{ class:'truncate' },el('strong',{ dir:'auto' },titleOf(current)),
+        avatar(current),el('span',{ class:'truncate' },el('strong',{ dir:'auto' },titleOf(current),badge(current)),
             el('small',{},t(current.peer ? 'profile' : 'groupSettings'))),icon('chevronForward',18));
     showDialog(t('conversationMenu'),el('section',{ class:'option-stack' },identity,
         optionGroup(menuAction('searchMessages','search',() => openChatSearch(current)),
@@ -3996,17 +4032,15 @@ function filterWords(text, replacement) {
     return text;
 }
 
-async function roomKeys(room,approve = (entry,value) => ask(t('deviceKey'),t('newDevice'),t('trust'),
-    el('code',{ dir:'ltr' },value))) {
+async function roomKeys(room) {
     const { devices } = await api('keys',undefined,{ room });
-    await verifyDevices(status.boot.user.id,devices,approve);
+    await verifyDevices(status.boot.user.id,devices);
     return devices;
 }
 
 async function updateKeys(route,room,id) {
     const { devices } = await api(route,undefined,{ room,id });
-    await verifyDevices(status.boot.user.id,devices,(entry,value) => ask(t('deviceKey'),t('newDevice'),t('trust'),
-        el('code',{ dir:'ltr' },value)));
+    await verifyDevices(status.boot.user.id,devices);
     if (!status.key || !devices.some(device => device.id===status.key.id)) throw new Error('device');
     return devices;
 }
@@ -4185,7 +4219,6 @@ function openMusicUpload(room,file) {
     if (file.size > largeMediaLimit) return showToast(t('musicTooLarge'));
     const owner = status.boot.user.id;
     const controller = new AbortController();
-    let confirmingDevice = false;
     const duration = readDuration(file);
     const progress = el('progress',{ max:1,value:0,hidden:true,'aria-label':t('sendingMedia') });
     const activity = el('p',{ class:'muted media-feedback',role:'status' });
@@ -4197,18 +4230,8 @@ function openMusicUpload(room,file) {
         if (!title) throw new Error('input');
         activity.textContent = t('sendingMedia');
         try {
-            const devices = await roomKeys(room,async (entry,value) => {
-                if (controller.signal.aborted) return false;
-                confirmingDevice = true;
-                try {
-                    return await ask(t('deviceKey'),t('newDevice'),t('trust'),el('code',{ dir:'ltr' },value));
-                } finally {
-                    confirmingDevice = false;
-                    if (status.boot.user?.id===owner && status.room===room) {
-                        showDialog(t('sendMusic'),editor,'sheet music-upload');
-                    } else controller.abort();
-                }
-            });
+            const devices = await roomKeys(room);
+            if (controller.signal.aborted || status.boot.user?.id!==owner || status.room!==room) return;
             await sendFile(room,file,undefined,undefined,undefined,{
                 music:{ title,artist:data.artist.trim(),duration:await duration },signal:controller.signal,devices,
                 progress:value => { progress.hidden = false; progress.value = value; },
@@ -4218,7 +4241,7 @@ function openMusicUpload(room,file) {
     });
     showDialog(t('sendMusic'),editor,'sheet music-upload');
     const close = () => {
-        if (confirmingDevice || editor.isConnected && dialog.open) return;
+        if (editor.isConnected && dialog.open) return;
         controller.abort();
         dialog.removeEventListener('close',close);
     };
@@ -5094,7 +5117,7 @@ function openLocalSticker(title,file,load) {
 
 async function fetchMessage(room,item,signal) {
     if (!item.wrapped || !status.key) return null;
-    await verifyDevices(status.boot.user.id,[{ id:item.device,user:item.sender,publicKey:item.publicKey }], () => false);
+    await verifyDevices(status.boot.user.id,[{ id:item.device,user:item.sender,publicKey:item.publicKey }]);
     const ciphertext = item.inline_body ?? await queueMessageBody(signal,async () =>
         (await api('body',undefined,{ id:item.id,version:item.version ?? 0 },{ signal })).ciphertext);
     if (signal?.aborted) return null;
@@ -5120,7 +5143,7 @@ async function readRoomMessage(room,id,signal) {
     if (cached?.payload) return { item:cached.item,payload:cached.payload };
     const { item,ciphertext } = await api('body',undefined,{ id,metadata:1 },{ signal });
     if (item.room_id!==room || !status.key) throw new Error('missing');
-    await verifyDevices(status.boot.user.id,[{ id:item.device,user:item.sender,publicKey:item.publicKey }],()=>false);
+    await verifyDevices(status.boot.user.id,[{ id:item.device,user:item.sender,publicKey:item.publicKey }]);
     return { item,payload:await decodeRoomMessage(room,item,ciphertext,signal) };
 }
 
@@ -5220,7 +5243,7 @@ function openChatSearch(room) {
                     if (next.signal.aborted) return;
                     let text;
                     try {
-                        await verifyDevices(user,[{ id:item.device,user:item.sender,publicKey:item.publicKey }],()=>false);
+                        await verifyDevices(user,[{ id:item.device,user:item.sender,publicKey:item.publicKey }]);
                         const { header } = await decrypt(room.id,item,own,item.ciphertext);
                         if (Number(item.version) && header.editRevision!==Number(item.version)) continue;
                         if (header.type==='text' && typeof header.text==='string') {
@@ -5302,7 +5325,7 @@ async function paintMessageReactions(entry,room,reactions) {
     if (own) {
         await Promise.all(reactions.map(async reaction => {
             try {
-                await verifyDevices(sentBy,[{ id:reaction.device,user:reaction.sender,publicKey:reaction.publicKey }],()=>false);
+                await verifyDevices(sentBy,[{ id:reaction.device,user:reaction.sender,publicKey:reaction.publicKey }]);
                 const { header } = await decrypt(room.id,reaction,own,reaction.ciphertext);
                 if (header.type!=='reaction' || header.message!==entry.item.id || !messageEmojis.includes(header.emoji)) return;
                 grouped.set(header.emoji,(grouped.get(header.emoji) ?? 0)+1);
@@ -5387,6 +5410,23 @@ async function chooseForward(summary,send) {
             closeDialog();
             showToast(t('forwarded'));
         }),'sheet');
+}
+
+async function forwardPost(channel,post) {
+    const body=post.body || post.title || t('attachment');
+    const source=channel.name+' · '+body;
+    return chooseForward(source,async room=>{
+        if (Number(post.photo) || Number(post.audio)) {
+            for (const photo of [true,false].filter(image=>Number(image ? post.photo : post.audio))) {
+                const url='api.php?'+new URLSearchParams({r:'channelAsset',id:channel.id,type:photo?'image':'audio',post:post.seq});
+                const response=await fetch(url,{cache:'no-store'});
+                if (!response.ok) throw new Error('missing');
+                const blob=await response.blob();
+                const file=new File([blob],photo?'photo.jpg':post.title || 'audio',{type:blob.type});
+                await sendFile(room,file,undefined,!photo && Number(post.photo) ? '' : post.body ?? '',undefined,{forwarded:true});
+            }
+        } else await sendContent(room,{type:'text',text:post.body,forwarded:true},new Uint8Array(),uniqueId(),false);
+    });
 }
 
 function forwardMessage(payload) {
@@ -5679,12 +5719,12 @@ function makeMessage(item, room, entry) {
     const receipt = own && !Number(item.deleted) ? el('span',{ class:'receipt' }) : null;
     const reactionBox = el('div',{ class:'message-reactions',hidden:true });
     const showAuthor = !own && !room.peer;
-    const author = { id:item.sender,first:item.first,last:item.last,username:item.username,avatar:item.avatar };
+    const author = { id:item.sender,first:item.first,last:item.last,username:item.username,avatar:item.avatar,badge:item.badge,userRank:item.userRank };
     const check = el('button',{ type:'button',class:'message-check',role:'checkbox',
         'aria-label':t('selectMessages'),'aria-checked':'false' },icon('tick',15));
     const node = el('article',{ class:'message' + (own ? ' outgoing' : '') + (showAuthor ? ' group-from' : ''),
         'data-message-time':item.created,tabindex:0,'aria-keyshortcuts':'Shift+F10' },
-        el('div',{ class:'bubble' },showAuthor ? el('span',{ class:'sender' },titleOf(author),
+        el('div',{ class:'bubble' },showAuthor ? el('span',{ class:'sender' },titleOf(author),badge(author),
             Number(item.group_admin) ? el('small',{},t('roomAdmin')) : null) : null,
             display,reactionBox,el('div',{ class:'message-meta' },item.edited ? el('span',{},t('editedMessage')) : null,
                 el('time',{},timestamp),receipt)),
@@ -5771,12 +5811,7 @@ function makeMessage(item, room, entry) {
         }).catch(error => {
             if (signal.aborted || !node.isConnected) return;
             display.textContent = t('locked');
-            if (error.message === 'deviceUntrusted') display.append(actionButton('deviceKey',async () => {
-                await roomKeys(room.id);
-                const entry = messageCache.get(item.id);
-                if (entry?.node===node) removeChatEntry(entry);
-                await refreshChat();
-            }));
+            if (error.message === 'deviceUntrusted') display.textContent = t('deviceUntrusted');
         });
     }
     return { node,receipt,reactionBox };
@@ -6012,7 +6047,7 @@ async function readChatWindow(room,list,older,focus,newer,revision,replaceWindow
             local.node?.remove();
             textOutbox.delete(item.id);
         }
-        const signature = [item.deleted,item.wrapped,item.version,item.edited,item.group_admin,item.avatar,Boolean(status.key),lang()].join(':');
+        const signature = [item.deleted,item.wrapped,item.version,item.edited,item.group_admin,item.avatar,item.userRank,item.badge,Boolean(status.key),lang()].join(':');
         if (!entry || entry.signature !== signature || !entry.node.isConnected) {
             layoutChanged = true;
             const animate = animateNew && !entry && !local && Number(item.seq) > latestSeen;
@@ -6156,7 +6191,7 @@ async function renderAdmin(main) {
     }
     const settings = result.settings;
     const blueSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#4899ff"></circle><path d="M7 12l3 3 7-7" fill="none" stroke="white" stroke-width="2"></path></svg>';
-    const flags = ['showOffline','groups'];
+    const flags = ['showOffline','groups','groupCreation'];
     const values = ['homeMoves','messageXp','friendXp','xpInterval','xpDaily','characterStart','hoursPerYear'];
     const panel = el('div',{ class:'content-grid admin-grid' },
         el('section',{ class:'card stack' },el('h2',{},t('details')),
@@ -6201,7 +6236,7 @@ async function renderAdmin(main) {
 
 function moderationAction(label,target,action,confirm = false) {
     return actionButton(label,async () => {
-        if (confirm && !await ask(t(label),t('confirmAdmin'),t(label))) return;
+        if (confirm && !await ask(t(label),t(action==='deleteGroup'?'deleteGroupWarning':'confirmAdmin'),t(label))) return;
         await api('review',{ id:target,action });
         showToast(t('saved'));
         render();
@@ -6245,7 +6280,7 @@ function moderationPanel(result) {
             }));
         for (const user of result.users) card.append(el('article',{ class:'report stack' },
             el('div',{ class:'person' },avatar(user),el('div',{ class:'stack' },
-                el('strong',{},titleOf(user)),el('span',{ class:'muted fine',dir:'auto' },
+                el('strong',{},titleOf(user),badge(user)),el('span',{ class:'muted fine',dir:'auto' },
                     (user.username ? '@' + user.username + ' · ' : '') + user.xp + ' XP'))),
             el('div',{ class:'actions' },
                 !Number(user.admin) ? moderationAction(Number(user.suspended) ? 'restoreUser' : 'suspendUser',
@@ -6260,9 +6295,11 @@ function moderationPanel(result) {
         for (const group of result.groups) card.append(el('article',{ class:'report stack' },
             el('strong',{ dir:'auto' },group.name),el('span',{ class:'muted fine' },group.members + ' ' + t('members')),
             moderationAction(Number(group.closed) ? 'reopenGroup' : 'closeGroup',group.id,
-                Number(group.closed) ? 'reopenGroup' : 'closeGroup',!Number(group.closed))));
+                Number(group.closed) ? 'reopenGroup' : 'closeGroup',!Number(group.closed)),
+            moderationAction('deleteGroup',group.id,'deleteGroup',true)));
         if (!result.groups.length) card.append(el('p',{ class:'muted' },t('none')));
     } else if (key === 'manageCities') {
+        card.append(social64.venueControls(result.venues,render,form));
         for (const city of result.cities) card.append(el('article',{ class:'report stack' },
             el('strong',{ dir:'auto' },lang() === 'fa' ? city.nameFa : city.name),
             form([field(t('cityNameEn'),'name',{ value:city.name,maxlength:60 }),
@@ -6275,7 +6312,7 @@ function moderationPanel(result) {
             })));
     } else if (key === 'auditTrail') {
         const labels = { suspend:'suspendUser',restore:'restoreUser',resetHome:'resetHome',removeAvatar:'removePhoto',
-            closeGroup:'closeGroup',reopenGroup:'reopenGroup',resolveMessage:'resolve',reopenMessage:'reopenReport',
+            deleteGroup:'deleteGroup',venueConfig:'newVenue',closeGroup:'closeGroup',reopenGroup:'reopenGroup',resolveMessage:'resolve',reopenMessage:'reopenReport',
             removeReported:'removeReported',resolveProfile:'resolve',reopenProfile:'reopenReport',cityConfig:'manageCities' };
         for (const item of result.audit) card.append(el('article',{ class:'report' },
             el('strong',{},t(labels[item.action] ?? item.action)),

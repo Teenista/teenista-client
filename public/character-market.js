@@ -18,7 +18,7 @@ function skinImage(key,eager=false) {
     return el('img',{ src:imageUrl('marketSkinImage',{ id:key }),alt:'',decoding:'async',loading:eager ? 'eager' : 'lazy' });
 }
 
-export function mountMarket(main,{ api,ask,notify,onEquip,invite,settings }) {
+export function mountMarket(main,{ api,ask,notify,onEquip,invite,settings,nfts }) {
     const balance = el('strong',{ class:'market-balance','aria-live':'polite' },t('loading'));
     const grid = el('div',{ class:'market-grid' });
     const headline = el('header',{ class:'market-header' },el('h1',{},t('market')),
@@ -29,7 +29,7 @@ export function mountMarket(main,{ api,ask,notify,onEquip,invite,settings }) {
     const nav = el('div',{ class:'market-pagination' });
     const defaultCard = el('section',{ class:'market-current' });
     const resultLine = el('p',{ class:'form-error','aria-live':'polite' });
-    const layout = el('div',{ class:'market-page' },headline,wallet,defaultCard,shelf,resultLine,grid,nav);
+    const layout = el('div',{ class:'market-page' },headline,wallet,button(t('nftStore'),nfts,{class:'button nft-entry',icon:'gift'}),defaultCard,shelf,resultLine,grid,nav);
     main.replaceChildren(layout);
     let view = 'all', page = 0, loading = 0, updating = false;
 

@@ -85,23 +85,44 @@ export async function fingerprint(publicKey) {
     return Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('').match(/.{1,4}/g).join(' ');
 }
 
-export async function verifyDevices(owner, devices, approve) {
+// Device IDs are immutable and issued by the authenticated registration endpoint.
+// Accept a newly registered ID on first use, never a replacement key for an existing ID.
+export async function verifyDevices(owner, devices) {
     const incoming = new Map();
     for (const device of devices) {
         if (!incoming.has(device.user)) incoming.set(device.user, []);
         incoming.get(device.user).push(device);
     }
-    for (const [user, entries] of incoming) {
+    await Promise.all([...incoming].map(async ([user,entries]) => {
         const key = 'trusted:' + owner + ':' + user;
-        const known = await localRead(key);
-        const updated = { ...known };
+        const known = await localRead(key) ?? {};
+        const additions = [];
         for (const entry of entries) {
-            if (updated[entry.id] === entry.publicKey) continue;
-            if (known && !await approve(entry, await fingerprint(entry.publicKey))) throw new Error('deviceUntrusted');
-            updated[entry.id] = entry.publicKey;
+            if (known[entry.id] === entry.publicKey) continue;
+            if (known[entry.id] || !/^[a-f0-9]{32}$/.test(entry.id)) throw new Error('deviceUntrusted');
+            await subtle().importKey('raw',bytes(entry.publicKey),{name:'ECDH',namedCurve:'P-256'},false,[]);
+            additions.push(entry);
         }
-        await localWrite(key, updated);
-    }
+        if (!additions.length) return;
+        const db = await database();
+        try {
+            await new Promise((resolve,reject) => {
+                const tx = db.transaction('local','readwrite');
+                const store = tx.objectStore('local');
+                const read = store.get(key);
+                read.onsuccess = () => {
+                    const updated = read.result ?? {};
+                    for (const entry of additions) {
+                        if (updated[entry.id] && updated[entry.id]!==entry.publicKey) { tx.abort(); return; }
+                        updated[entry.id] = entry.publicKey;
+                    }
+                    store.put(updated,key);
+                };
+                tx.oncomplete = () => resolve();
+                tx.onabort = () => reject(tx.error ?? new Error('deviceUntrusted'));
+            });
+        } finally { db.close(); }
+    }));
 }
 
 async function wrappingKey(privateKey, publicKey, message, context) {

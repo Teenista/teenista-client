@@ -548,7 +548,42 @@ sent|Sent|ارسال شد
 name|App name|نام برنامه
 domain|Display domain|دامنهٔ نمایشی
 showOffline|Show offline residents|نمایش ساکنان آفلاین
-groups|Enable group creation|فعال‌سازی ساخت گروه
+groups|Show and enable groups and public rooms|نمایش و دسترسی به گروه‌ها و پاتوق‌ها
+groupCreation|Allow users to create groups|اجازهٔ ساخت گروه به کاربران
+groupsDisabled|Groups are disabled.|دسترسی به گروه‌ها غیرفعال است.
+deleteGroup|Delete group for everyone|حذف گروه برای همه
+deleteGroupWarning|All group messages, files and membership records will be permanently deleted.|همهٔ پیام‌ها، فایل‌ها و عضویت‌های این گروه برای همیشه حذف می‌شوند.
+rankTitle|Rank|رتبه
+bronze|Bronze|برنز
+silver|Silver|نقره
+gold|Gold|طلا
+gifts|Gifts|هدایا
+myNfts|My NFTs|NFT‌های من
+nftStore|NFT shop|فروشگاه NFT
+giftedBy|Gift from|هدیه از طرف
+removeNft|Remove from collection|حذف از مجموعه
+removeNftHelp|Removal is permanent and XP is not refunded.|این آیتم برای همیشه حذف می‌شود و امتیاز آن برنمی‌گردد.
+removedNft|Item removed|آیتم حذف شد
+loadOlderNft|More items|آیتم‌های بیشتر
+findNft|Search items|جست‌وجوی آیتم
+lowBalance|You need more XP for this item.|برای خرید این آیتم XP کافی نداری.
+confirmGift|Buy and send|خرید و ارسال هدیه
+buyNft|Buy with XP|خرید با XP
+sendGift|Send a gift|ارسال هدیه
+sentGift|Gift sent|هدیه ارسال شد
+boughtNft|Added to your collection|به مجموعه‌ات اضافه شد
+emptyGifts|No collectibles yet|هنوز آیتمی در این مجموعه نیست
+newVenue|Add a public venue|افزودن پاتوق عمومی
+venueKind|Type of venue|نوع پاتوق
+venue_concert|Concert|سالن کنسرت
+venue_disco|Disco|دیسکو
+venue_lounge|Lounge|کافه
+venue_market|Market|بازار
+venue_hall|Hall|سالن اجتماعات
+venuePublic|Public chat · Messages and your presence are visible to others.|گفتگوی عمومی · پیام‌ها و حضورت برای دیگران قابل مشاهده است.
+venuePeople|Here now · Highest XP first|افراد حاضر به ترتیب بیشترین XP
+disableVenue|Disable|غیرفعال کردن
+enableVenue|Enable|فعال کردن
 homeMoves|Maximum home changes per account|سقف جابه‌جایی خانه برای هر حساب
 messageXp|XP per message|تجربه به ازای هر پیام
 friendXp|XP for each accepted friendship|تجربه به ازای هر دوستی پذیرفته‌شده
@@ -582,7 +617,7 @@ usernameError|Use 3–24 Latin letters, numbers, or underscores.|از ۳ تا ۲
 move|Home changes are unavailable for this account.|جابه‌جایی خانه برای این حساب در دسترس نیست.
 noDevice|A participant still needs to open Teenista on their device.|یکی از شرکت‌کنندگان هنوز باید تینیستا را روی دستگاهش باز کند.
 devices|The device list changed. Send again to refresh it.|فهرست دستگاه‌ها تغییر کرده است. دوباره ارسال کنید.
-deviceUntrusted|The new device key was not approved.|کلید دستگاه تازه تأیید نشد.
+deviceUntrusted|The key for this device changed unexpectedly.|کلید این دستگاه به‌طور غیرمنتظره تغییر کرده است.
 deviceLimit|This account reached its device limit.|این حساب به سقف تعداد دستگاه رسیده است.
 large|The file or pack is too large.|فایل یا بسته بیش‌ازحد بزرگ است.
 storageFull|Chat storage is full. Try again after space is made available.|فضای ذخیرهٔ چت پر است. بعد از خالی شدن فضا دوباره امتحان کنید.

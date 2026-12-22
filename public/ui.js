@@ -49,6 +49,7 @@ export function messageText(value,openHandle,hashtag) {
 
 // Shared 24-unit artwork for navigation, management, messages and forms.
 const paths = {
+    gift:'M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8c0-4-1.8-6-4-6a3 3 0 0 0 0 6h4c0-4 1.8-6 4-6a3 3 0 0 1 0 6z',
     conversations: 'M22 11.6a9.3 9.3 0 0 1-9.6 9.2 10.1 10.1 0 0 1-4.8-1.2l-5.3 1.7L4 16.4A9.1 9.1 0 0 1 2.5 11.6a9.75 9.75 0 0 1 19.5 0Z',
     feather: 'M3 21 17 7M7 17l-2 .5.7-5.1L14 4.1a4.3 4.3 0 0 1 6 6l-3.2 3.2h-4.1l1.8 1.7-3.4 3.4L5 19',
     atlas: 'M3 5.4 9 3l6 2.4L21 3v15.6L15 21l-6-2.4L3 21ZM9 3v15.6M15 5.4V21',
@@ -164,7 +165,7 @@ const accent = {
     people:'sky',userPlus:'sky',userplus:'sky',at:'sky',chats:'sky',share:'sky',link:'sky',broadcast:'sky',
     shield:'mint',checkChat:'mint',lock:'mint',devices:'mint',chart:'mint',globe:'mint',tick:'mint',
     bell:'gold',timer:'gold',history:'gold',pin:'gold',unpin:'gold',crown:'gold',calendar:'gold',
-    music:'rose',heart:'rose',photo:'rose',palette:'rose',
+    gift:'rose',music:'rose',heart:'rose',photo:'rose',palette:'rose',
 };
 
 export function optionRow(label,symbol,action,{value='',danger=false,next=false}={}) {

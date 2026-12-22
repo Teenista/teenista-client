@@ -1,18 +1,20 @@
-const release = '63';
+importScripts('./push-crypto-v64.js');
+const {localRead,verifyDevices,decrypt} = self.pushCrypto;
+const release = '64';
 const cacheName = 'gap-shell-v'+release;
-const shell = ['./','./app-v63.js','./crypto-v63.js','./gif-v63.js','./i18n-v63.js','./ui-v63.js','./style.css','./manifest.php',
-    './conversation.css','./community.css','./avatar-editor-v63.js','./promenade.svg','./teenista-logo.ico','./teenista-logo-192.png',
-    './teenista-logo-512.png','./teenista-logo-maskable.png','./teenista-logo-touch.png','./voice-v63.js','./playback-v63.js','./updates.css','./chat-updates.css',
-    './city-characters-v63.js','./city-explorer-v63.js','./story-interactions-v63.js','./city-updates.css','./mobile-polish.css','./media-studio-v63.js',
-    './character-market-v63.js','./character-market.css','./map-motion-v63.js','./referral-v63.js','./mobile-layout.css',
-    './media-transfer-v63.js','./chat-media.css','./teenista-theme.css','./primary-nav-v63.js','./primary-nav.css',
-    './neon-coast.css','./neon-coast-cover.webp','./music-v63.js','./music-storage-v63.js','./music.css','./fluid-glass.css','./sign-in.css',
-    './teenista-logo-transparent.png','./auth-city-art.webp','./afterglow-v63.css','./afterglow-mark.png',
+const shell = ['./social64-v64.js','./','./app-v64.js','./crypto-v64.js','./gif-v64.js','./i18n-v64.js','./ui-v64.js','./style.css','./manifest.php',
+    './conversation.css','./community.css','./avatar-editor-v64.js','./promenade.svg','./teenista-logo.ico','./teenista-logo-192.png',
+    './teenista-logo-512.png','./teenista-logo-maskable.png','./teenista-logo-touch.png','./voice-v64.js','./playback-v64.js','./updates.css','./chat-updates.css',
+    './city-characters-v64.js','./city-explorer-v64.js','./story-interactions-v64.js','./city-updates.css','./mobile-polish.css','./media-studio-v64.js',
+    './character-market-v64.js','./character-market.css','./map-motion-v64.js','./referral-v64.js','./mobile-layout.css',
+    './media-transfer-v64.js','./chat-media.css','./teenista-theme.css','./primary-nav-v64.js','./primary-nav.css',
+    './neon-coast.css','./neon-coast-cover.webp','./music-v64.js','./music-storage-v64.js','./music.css','./fluid-glass.css','./sign-in.css',
+    './teenista-logo-transparent.png','./auth-city-art.webp','./afterglow-v64.css','./afterglow-mark.png',
     './fonts/Inter-400.woff2','./fonts/Inter-700.woff2',
-    './community-rooms.css','./interface.css','./room-panels-v63.js','./direct-night.webp','./Vazirmatn.woff2',
-    './chat-header-v63.js','./chat-motion.css','./app-layout.css','./conversation-motion.css','./message-tools.css','./message-menu-v63.js','./chat-surfaces.css',
-    './media-cache-v63.js','./refinements.css','./offline-store-v63.js','./offline-view-v63.js','./offline-sync-v63.js','./offline-channels.css',
-    './sticker-packs-v63.js','./sticker-packs.css','./emoji-picker-v63.js','./emoji-art-v63.js','./emoji-appearance-v63.js','./emoji-catalog-v63.js','./vendor/fflate-0.8.2.js'];
+    './community-rooms.css','./interface.css','./room-panels-v64.js','./direct-night.webp','./Vazirmatn.woff2',
+    './chat-header-v64.js','./chat-motion.css','./app-layout.css','./conversation-motion.css','./message-tools.css','./message-menu-v64.js','./chat-surfaces.css',
+    './media-cache-v64.js','./refinements.css','./offline-store-v64.js','./offline-view-v64.js','./offline-sync-v64.js','./offline-channels.css',
+    './sticker-packs-v64.js','./sticker-packs.css','./emoji-picker-v64.js','./emoji-art-v64.js','./emoji-appearance-v64.js','./emoji-catalog-v64.js','./vendor/fflate-0.8.2.js'];
 // The SVG is immutable and independent of the app shell. Shell upgrades
 // never delete this cache, so it remains available without the network.
 const mapPath = './Teenista-Afterglow.svg';
@@ -59,7 +61,8 @@ self.addEventListener('install', event => event.waitUntil((async () => {
             throw new Error('Incomplete Teenista release '+release);
         }
         const emojiData = new URL('./emoji-data.js?v=54',self.registration.scope);
-        const savedEmoji = await caches.match(emojiData.href,{ cacheName:'gap-shell-v62' }) ??
+        const savedEmoji = await caches.match(emojiData.href,{ cacheName:'gap-shell-v63' }) ??
+            await caches.match(emojiData.href,{ cacheName:'gap-shell-v62' }) ??
             await caches.match(emojiData.href,{ cacheName:'gap-shell-v61' }) ??
             await caches.match(emojiData.href,{ cacheName:'gap-shell-v60' }) ??
             await caches.match(emojiData.href,{ cacheName:'gap-shell-v59' }) ??
@@ -120,22 +123,41 @@ self.addEventListener('fetch', event => {
 
 self.addEventListener('push',event => {
     let data = {};
-    try { data = event.data?.json() ?? {}; } catch { /* Show a generic notification. */ }
-    const request = data.kind==='request';
-    const fa = data.language==='fa';
-    const count = Number.isInteger(data.count) ? Math.min(99,Math.max(1,data.count)) : 1;
-    const value = new Intl.NumberFormat(fa ? 'fa' : 'en').format(count);
-    const body = request ? (fa ? 'درخواست دوستی جدید' : 'New friend request') :
-        count>1 ? (fa ? value+' پیام جدید' : value+' new messages') : (fa ? 'پیام جدید' : 'New message');
-    const room = typeof data.room==='string' && /^[a-f0-9]{32}$/.test(data.room) ? data.room : null;
-    const hash = request ? '#gap-requests' : room ? '#gap-chat='+room : '#gap-chats';
-    event.waitUntil(self.registration.showNotification('Teenista',{
-        body,icon:'./teenista-logo-192.png',badge:'./teenista-logo-192.png',
-        tag:request ? 'gap-request' : room ? 'gap-message-'+room : 'gap-message',
-        renotify:!request,
-        data:{ hash },
-    }));
+    try { data = event.data?.json() ?? {}; } catch {}
+    event.waitUntil(displayPush(data));
 });
+
+async function displayPush(data) {
+    const fa = data.language==='fa';
+    const request = data.kind==='request';
+    const room = /^[a-f0-9]{32}$/.test(data.room ?? '') ? data.room : null;
+    const hash = request ? '#gap-requests' : room ? '#gap-chat='+room : '#gap-chats';
+    let title = 'Teenista', icon = './teenista-logo-192.png';
+    let body = request ? (fa ? 'درخواست دوستی جدید' : 'New friend request') : (fa ? 'پیام جدید' : 'New message');
+    if (!request && room && data.seq) {
+        try {
+            const response = await fetch('./api.php?'+new URLSearchParams({r:'pushPreview',room,seq:data.seq}),
+                {cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(4000)});
+            if (response.ok) {
+                const {item,recipient,device} = await response.json();
+                if (item) {
+                    title = item.name || item.username || title;
+                    if (item.avatar) icon = './api.php?'+new URLSearchParams({r:'avatarImage',id:item.sender,rev:item.avatar});
+                    const own = await localRead('identity:'+recipient);
+                    if (own && item.wrapped && item.ciphertext) {
+                        await verifyDevices(recipient,[{id:item.device,user:item.sender,publicKey:item.publicKey}]);
+                        const {header} = await decrypt(room,item,{...own,id:device},item.ciphertext);
+                        const preview = header.type==='text' ? header.text : header.caption || header.name;
+                        body = typeof preview==='string' && preview.trim() ? [...preview.trim().replace(/\s+/g,' ')].slice(0,180).join('') :
+                            (fa ? 'پیوست جدید' : 'New attachment');
+                    }
+                }
+            }
+        } catch { /* Offline or locked device. Never ask the sender for plaintext. */ }
+    }
+    return self.registration.showNotification(title,{body,icon,badge:'./teenista-logo-192.png',
+        tag:request ? 'gap-request' : room ? 'gap-message-'+room : 'gap-message',renotify:!request,data:{hash}});
+}
 
 self.addEventListener('notificationclick',event => {
     event.notification.close();

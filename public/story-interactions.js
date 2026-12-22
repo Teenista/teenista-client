@@ -68,7 +68,7 @@ export function createInlinePoll(id,api,handle) {
     return { root,load:() => update() };
 }
 
-export function createInteractionPanel(id,api,{ actionButton,form,handle,back }) {
+export function createInteractionPanel(id,api,{ actionButton,form,handle,back,badge }) {
     const contents = el('div',{ class:'stack interaction-content' },el('p',{ class:'muted' },t('loading')));
     const root = el('div',{ class:'stack interaction-panel' },contents,button(t('back'),back));
     let page = 0;
@@ -100,7 +100,7 @@ export function createInteractionPanel(id,api,{ actionButton,form,handle,back })
             if (sticker.kind==='question' && owner) {
                 pieces.push(el('div',{ class:'stack' },
                     data.answers.length ? data.answers.map(answer => el('article',{ class:'story-private-answer' },
-                        el('strong',{ dir:'auto' },'@'+answer.username),el('p',{ dir:'auto' },answer.answer))) :
+                        el('strong',{ dir:'auto' },'@'+answer.username,badge(answer)),el('p',{ dir:'auto' },answer.answer))) :
                         el('p',{ class:'muted' },t('noQuestionAnswers')),
                     el('div',{ class:'actions' },
                         page ? actionButton('back',()=>load(page-1)) : null,

@@ -63,7 +63,7 @@ function jpegFile(file,maxSide,maxBytes) {
     });
 }
 
-export function createRoomPanels({ api,openHandle,present,form,row,notify,handle,close,ask,account,rooms,openRoom,refreshRooms,playTrack,cropPhoto,mountChannel,offline,offlineFeed,rememberFeed,reconnect }) {
+export function createRoomPanels({ api,openHandle,badge,forwardPost,present,form,row,notify,handle,close,ask,account,rooms,openRoom,refreshRooms,playTrack,cropPhoto,mountChannel,offline,offlineFeed,rememberFeed,reconnect }) {
     let panelRevision = 0;
     let feedChanged = false;
     const handleLabel = channel => el('bdi',{dir:'ltr'},'@'+channel.handle);
@@ -118,7 +118,7 @@ export function createRoomPanels({ api,openHandle,present,form,row,notify,handle
             person.restricted ? 'restrictedRole' : '';
         const name = labelOf(person);
         const info = el('div',{ class:'member-info' },avatar(person),
-            el('span',{ class:'truncate' },el('strong',{ class:'truncate',dir:'auto' },name),
+            el('span',{ class:'truncate' },el('strong',{ class:'truncate',dir:'auto' },name,badge(person)),
                 el('small',{ dir:'ltr' },'@'+person.username)),
             role ? el('span',{ class:'member-role','data-role':role },t(role)) : null);
         const card = el('article',{ class:'member-card' });
@@ -238,7 +238,7 @@ export function createRoomPanels({ api,openHandle,present,form,row,notify,handle
         const restricted = data.people.filter(person => person.restricted);
         const admins = data.people.filter(person => person.admin);
         const personRow = (person,controls) => el('article',{ class:'room-person-row' },avatar(person),
-            el('span',{ class:'truncate' },el('strong',{ dir:'auto' },labelOf(person)),el('small',{ class:'muted',dir:'ltr' },'@'+person.username)),
+            el('span',{ class:'truncate' },el('strong',{ dir:'auto' },labelOf(person),badge(person)),el('small',{ class:'muted',dir:'ltr' },'@'+person.username)),
             controls);
         const home = () => groupPanel(id);
         const pageTitle = ({people:'groupMembers',admins:'roomAdministrators',restricted:'groupRestrictedMembers',requests:'groupJoinRequests',
@@ -431,7 +431,9 @@ export function createRoomPanels({ api,openHandle,present,form,row,notify,handle
                 const pinned = post && channel.pinned==post.seq;
                 const sharing = optionRow(post ? 'channelSharePost' : 'channelShare','share',run(() => share(post)));
                 const opts = post ? [
-                    optionGroup(admin ? optionRow('editMessage','edit',run(() => {
+                    optionGroup(channel.subscriber ? optionRow('reply','replyArrow',run(()=>comments(post)),{next:true}) : null,
+                        optionRow('forward','forward',run(()=>forwardPost(channel,post)),{next:true}),
+                        admin ? optionRow('editMessage','edit',run(() => {
                         present(t('editMessage'),form([
                             el('textarea',{ name:'body',rows:5,maxlength:4000,dir:'auto',value:post.body,'aria-label':t('messageText') }),
                         ],t('save'),values=>change('channelPostEdited',{ post:post.seq,body:values.body })), 'sheet');
@@ -721,7 +723,7 @@ export function createRoomPanels({ api,openHandle,present,form,row,notify,handle
         const posted = new Date(Number(post.published)*1000);
         const date = posted.toDateString()===new Date().toDateString() ? t('chatToday') :
             format().date.format(posted);
-        return el('article',{ class:'channel-post','data-post':post.seq },
+        const card=el('article',{ class:'channel-post','data-post':post.seq,tabindex:saved?null:0 },
             post.published ? el('div',{class:'message-day'},date) : el('div',{class:'message-day',hidden:true}),
             !saved && Number(post.photo) ? el('button',{ type:'button',class:'channel-image-preview','aria-label':t('postPhoto'),
                 'aria-expanded':'false',onclick:({currentTarget:target}) => {
@@ -739,15 +741,46 @@ export function createRoomPanels({ api,openHandle,present,form,row,notify,handle
                         run(() => comments(post)),{ icon:'chats',class:'text-button channel-comments-button' }),
                     button(t('channelSharePost'),run(share),{ icon:'share',iconOnly:true,class:'icon-button' }))));
 
+        if (!saved) bindPostMenu(card,menu);
+        return card;
+    }
+
+    function bindPostMenu(card,open) {
+        let press,timer,ignoreUntil=0;
+        const cancel=()=>{clearTimeout(timer);press=null;};
+        const show=()=>{
+            cancel();
+            if (!card.isConnected || performance.now()<ignoreUntil) return;
+            ignoreUntil=performance.now()+700;
+            open();
+        };
+        card.addEventListener('pointerdown',event=>{
+            cancel();
+            if (!event.isPrimary || event.button!==0 || event.target.closest('.reaction-chip,.channel-post-tools,.icon-button')) return;
+            press={id:event.pointerId,x:event.clientX,y:event.clientY};
+            timer=setTimeout(show,460);
+        });
+        card.addEventListener('pointermove',event=>{
+            if (press?.id===event.pointerId && Math.hypot(event.clientX-press.x,event.clientY-press.y)>9) cancel();
+        },{passive:true});
+        for (const type of ['pointerup','pointercancel','pointerleave','dragstart']) card.addEventListener(type,cancel);
+        card.addEventListener('contextmenu',event=>{event.preventDefault();show();});
+        card.addEventListener('click',event=>{
+            if (performance.now()<ignoreUntil) {event.preventDefault();event.stopImmediatePropagation();}
+        },true);
+        card.addEventListener('keydown',event=>{
+            if (event.key==='ContextMenu' || event.shiftKey && event.key==='F10') {event.preventDefault();show();}
+        });
     }
 
     async function openComments(id,post,channel,back) {
         const { comments } = await api('channelComments',undefined,{ id,post:post.seq });
         const discussion = rooms().find(room=>room.id===channel.discussion);
         present(t('channelComments'),el('div',{ class:'stack' },
+            el('blockquote',{class:'channel-reply-target',dir:'auto'},post.body || post.title || t('attachment')),
             discussion ? button(t('channelDiscussion'),() => { close(); openRoom(discussion.id); },{ icon:'chats' }) : null,
             comments.map(item =>
-            el('div',{ class:'room-timeline-row' },el('strong',{ dir:'auto' },labelOf(item)),el('p',{ dir:'auto' },messageText(item.body,openHandle)))),
+            el('div',{ class:'room-timeline-row' },el('strong',{ dir:'auto' },labelOf(item),badge(item)),el('p',{ dir:'auto' },messageText(item.body,openHandle)))),
             channel.subscriber ? form([field(t('channelComments'),'body',{ maxlength:500,dir:'auto' })],t('send'),async values => {
                 await api('channelChange',{ channel:id,action:'channelComment',post:post.seq,body:values.body });
                 await openComments(id,post,channel,back);

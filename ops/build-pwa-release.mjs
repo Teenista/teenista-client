@@ -20,5 +20,10 @@ for (const name of files) {
             : reference);
     await writeFile(join(publicDir,name.replace(/\.js$/,'-v'+release+'.js')),bundled);
 }
+// Keep the same worker type so existing classic registrations can update offline shells.
+const cryptoSource = await readFile(join(publicDir,'crypto.js'),'utf8');
+await writeFile(join(publicDir,'push-crypto-v'+release+'.js'),
+    "self.pushCrypto = (() => {\n'use strict';\n"+cryptoSource.replace(/^export /gm,'')+
+    "\nreturn {localRead,verifyDevices,decrypt};\n})();\n");
 await copyFile(join(publicDir,'afterglow.css'),join(publicDir,'afterglow-v'+release+'.css'));
 console.log('Built '+files.length+' immutable modules and the Afterglow stylesheet for release '+release+'.');
