@@ -657,7 +657,7 @@ html[data-ag]:lang(fa) { font-family: var(--ag-fa); }
 [data-ag] .tweet-page .tweet-top::before {
     content:''; display:block; position:absolute; z-index:-1; pointer-events:none;
     inset:calc(-1 * max(64px,var(--safe-top))) -8px 0; border-radius:0;
-    background:linear-gradient(#100e20 36%,#131024e8 76%,#111021ce);
+    background:linear-gradient(#100e20 36%,#131024 calc(100% - 12px),#13102445);
     border-bottom:1px solid #ddccff14; -webkit-backdrop-filter:none; backdrop-filter:none;
 }
 [data-ag] .tweet-main.is-scrolled .tweet-top {background:none;box-shadow:none}
